@@ -1,0 +1,43 @@
+/* Grand Azure shared design tokens */
+:root {
+  color-scheme: light;
+  --brand: #0F2942;
+  --gold: #B8862D;
+  --canvas: #F8FAFC;
+  --surface: #FFFFFF;
+  --text: #0F172A;
+  --muted: #475569;
+  --available: #059669;
+  --pending: #D97706;
+  --alert: #DC2626;
+  --border: #CBD5E1;
+  --on-brand: #FFFFFF;
+  --accent-text: #79551B;
+  --success-text: #047857;
+  --warning-text: #92400E;
+  --danger-text: #B91C1C;
+  --focus: #0F2942;
+  --serif: Georgia,'Times New Roman',serif;
+  --sans: system-ui,-apple-system,'Segoe UI',sans-serif;
+  --page-width: 1200px;
+  --radius: 8px;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --brand: #38BDF8;
+  --gold: #D4AF37;
+  --canvas: #0B1120;
+  --surface: #111827;
+  --text: #F1F5F9;
+  --muted: #94A3B8;
+  --available: #34D399;
+  --pending: #FBBF24;
+  --alert: #F87171;
+  --border: #334155;
+  --on-brand: #0B1120;
+  --accent-text: #D4AF37;
+  --success-text: #34D399;
+  --warning-text: #FBBF24;
+  --danger-text: #F87171;
+  --focus: #38BDF8;
+}

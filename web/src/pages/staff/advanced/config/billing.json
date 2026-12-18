@@ -1,0 +1,336 @@
+[
+  {
+    "key": "folios",
+    "label": "Guest folios",
+    "fields": [],
+    "actions": [
+      {
+        "key": "open-folio",
+        "label": "Open folio",
+        "fields": [
+          {
+            "key": "bookingId",
+            "label": "Reservation ID",
+            "default": "",
+            "kind": "text",
+            "row": "booking_id"
+          }
+        ],
+        "admin": false,
+        "selected": true,
+        "confirm": false
+      },
+      {
+        "key": "view-bill",
+        "label": "View selected bill",
+        "fields": [],
+        "admin": false,
+        "selected": true,
+        "confirm": false
+      },
+      {
+        "key": "view-payments",
+        "label": "Payment history",
+        "fields": [],
+        "admin": false,
+        "selected": true,
+        "confirm": false
+      }
+    ],
+    "admin": false,
+    "fixed": {},
+    "mode": "table",
+    "columns": [
+      "booking_id",
+      "guest",
+      "room_number",
+      "check_in",
+      "check_out",
+      "total_amount",
+      "booking_status",
+      "payment_status",
+      "invoice_id"
+    ],
+    "paged": true,
+    "description": "Select a reservation to open or review its billing account. New stays require an issued invoice before checkout."
+  },
+  {
+    "key": "bill",
+    "label": "Bill & charges",
+    "fields": [
+      {
+        "key": "bookingId",
+        "label": "Reservation ID",
+        "default": "",
+        "kind": "booking"
+      }
+    ],
+    "actions": [
+      {
+        "key": "open-folio",
+        "label": "Open billing account",
+        "fields": [],
+        "admin": false,
+        "selected": false,
+        "confirm": false
+      },
+      {
+        "key": "charge",
+        "label": "Post service charge",
+        "fields": [
+          {
+            "key": "serviceId",
+            "label": "Service",
+            "default": "",
+            "kind": "service"
+          },
+          {
+            "key": "quantity",
+            "label": "Quantity",
+            "default": "1",
+            "kind": "number"
+          }
+        ],
+        "admin": false,
+        "selected": false,
+        "confirm": false
+      },
+      {
+        "key": "payment",
+        "label": "Record payment",
+        "fields": [
+          {
+            "key": "method",
+            "label": "Payment method",
+            "default": "CASH",
+            "kind": "text",
+            "choices": [
+              "CASH",
+              "UPI",
+              "CREDIT_CARD",
+              "DEBIT_CARD",
+              "NET_BANKING"
+            ]
+          },
+          {
+            "key": "amount",
+            "label": "Amount (INR)",
+            "default": "",
+            "kind": "number"
+          },
+          {
+            "key": "reference",
+            "label": "Unique receipt / payment reference",
+            "default": "AUTO_REF",
+            "kind": "text"
+          }
+        ],
+        "admin": false,
+        "selected": false,
+        "confirm": true
+      },
+      {
+        "key": "discount",
+        "label": "Set discount",
+        "fields": [
+          {
+            "key": "amount",
+            "label": "Discount (INR)",
+            "default": "0",
+            "kind": "number"
+          },
+          {
+            "key": "reason",
+            "label": "Reason",
+            "default": "",
+            "kind": "text"
+          }
+        ],
+        "admin": true,
+        "selected": false,
+        "confirm": true
+      },
+      {
+        "key": "finalize",
+        "label": "Issue final invoice",
+        "fields": [],
+        "admin": false,
+        "selected": false,
+        "confirm": true
+      },
+      {
+        "key": "pdf",
+        "label": "Download / print invoice",
+        "fields": [],
+        "admin": false,
+        "selected": false,
+        "confirm": false
+      }
+    ],
+    "admin": false,
+    "fixed": {},
+    "mode": "bill",
+    "columns": [],
+    "paged": false,
+    "description": "Only checked-in guests can receive service charges. Record advance, partial and split payments as separate receipts; no online payment processing. Final invoices are immutable."
+  },
+  {
+    "key": "payments",
+    "label": "Payments & refunds",
+    "fields": [
+      {
+        "key": "bookingId",
+        "label": "Reservation ID",
+        "default": "",
+        "kind": "booking"
+      }
+    ],
+    "actions": [
+      {
+        "key": "refund",
+        "label": "Record refund",
+        "fields": [
+          {
+            "key": "paymentId",
+            "label": "Payment ID",
+            "default": "",
+            "kind": "text",
+            "row": "payment_id"
+          },
+          {
+            "key": "amount",
+            "label": "Refund (INR)",
+            "default": "",
+            "kind": "number"
+          },
+          {
+            "key": "reason",
+            "label": "Reason",
+            "default": "",
+            "kind": "text"
+          }
+        ],
+        "admin": true,
+        "selected": true,
+        "confirm": true
+      }
+    ],
+    "admin": false,
+    "fixed": {},
+    "mode": "table",
+    "columns": [],
+    "paged": false,
+    "description": "Refunds record money already returned, limited to the received amount, before invoice issue."
+  },
+  {
+    "key": "catalog",
+    "label": "Service catalog",
+    "fields": [],
+    "actions": [
+      {
+        "key": "service-save",
+        "label": "Add service",
+        "fields": [
+          {
+            "key": "name",
+            "label": "Service name",
+            "default": "",
+            "kind": "text"
+          },
+          {
+            "key": "category",
+            "label": "Category",
+            "default": "",
+            "kind": "text"
+          },
+          {
+            "key": "price",
+            "label": "Unit price (INR)",
+            "default": "0",
+            "kind": "text"
+          },
+          {
+            "key": "taxPct",
+            "label": "Configured tax (%)",
+            "default": "0",
+            "kind": "text"
+          },
+          {
+            "key": "active",
+            "label": "Active",
+            "default": "true",
+            "kind": "text",
+            "choices": [
+              "true",
+              "false"
+            ]
+          }
+        ],
+        "admin": true,
+        "selected": false,
+        "confirm": false
+      },
+      {
+        "key": "service-save",
+        "label": "Edit service",
+        "fields": [
+          {
+            "key": "id",
+            "label": "Service ID",
+            "default": "",
+            "kind": "text",
+            "row": "id"
+          },
+          {
+            "key": "name",
+            "label": "Service name",
+            "default": "",
+            "kind": "text",
+            "row": "name"
+          },
+          {
+            "key": "category",
+            "label": "Category",
+            "default": "",
+            "kind": "text",
+            "row": "category"
+          },
+          {
+            "key": "price",
+            "label": "Unit price (INR)",
+            "default": "",
+            "kind": "text",
+            "row": "price"
+          },
+          {
+            "key": "taxPct",
+            "label": "Configured tax (%)",
+            "default": "",
+            "kind": "text",
+            "row": "tax_pct"
+          },
+          {
+            "key": "active",
+            "label": "Active",
+            "default": "true",
+            "kind": "text",
+            "choices": [
+              "true",
+              "false"
+            ],
+            "row": "active"
+          }
+        ],
+        "admin": true,
+        "selected": true,
+        "confirm": false
+      }
+    ],
+    "admin": false,
+    "fixed": {},
+    "mode": "table",
+    "columns": [],
+    "paged": true,
+    "description": "Admin configures service prices and tax. Changes do not affect already posted charges."
+  }
+]

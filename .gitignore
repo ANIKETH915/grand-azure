@@ -5,13 +5,64 @@ release/
 lib/
 *.class
 *.jar
-!hotel_system.jar
 .idea/
 *.iml
 .classpath
 .project
 .settings/
+.vscode/*
+!.vscode/extensions.json
 *.log
+*.pid
 .hotel-reservation/
 *.db
 application.properties.local
+
+# Local tools and runtime data
+.freebuff/
+.HotelReservationSystem/
+*.db-shm
+*.db-wal
+*.db-journal
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+
+# Frontend generated files
+node_modules/
+dist/
+coverage/
+.vite/
+
+# Local environment configuration
+.env
+.env.*
+!.env.example
+!web/.env.example
+.vercel/
+web/.vercel/
+
+# Local deployment configuration
+application-local.yml
+application-local.properties
+
+# Temporary files, archives, screenshots, and browser test output
+*.tmp
+*.bak
+*.zip
+*.heapdump
+hs_err_pid*.log
+*.pem
+*.key
+credentials*
+screenshots/
+docs/screenshots/
+test-results/
+playwright-report/
+blob-report/
+
+# OS-generated files
+.DS_Store
+Thumbs.db
+Desktop.ini

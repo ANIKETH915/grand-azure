@@ -1,0 +1,163 @@
+[
+  {
+    "key": "analytics",
+    "label": "Financial analytics",
+    "fields": [
+      {
+        "key": "from",
+        "label": "From date",
+        "default": "MONTH_START",
+        "kind": "date"
+      },
+      {
+        "key": "to",
+        "label": "Through date",
+        "default": "TODAY",
+        "kind": "date"
+      }
+    ],
+    "actions": [
+      {
+        "key": "export-csv",
+        "label": "Export loaded report CSV",
+        "fields": [],
+        "admin": true,
+        "selected": false,
+        "confirm": false
+      }
+    ],
+    "admin": true,
+    "fixed": {},
+    "mode": "summary",
+    "columns": [],
+    "paged": false,
+    "description": "Actual issued totals, collections, refunds, open-folio balances (up to 500), current occupancy counts and recorded stay-night rate. Collections are not accounting revenue; historical occupancy / RevPAR need inventory history."
+  },
+  {
+    "key": "closing",
+    "label": "Daily closing",
+    "fields": [],
+    "actions": [
+      {
+        "key": "close-day",
+        "label": "Reconcile and close today",
+        "fields": [
+          {
+            "key": "counted",
+            "label": "Counted net collections (INR)",
+            "default": "",
+            "kind": "text"
+          },
+          {
+            "key": "notes",
+            "label": "Reconciliation notes",
+            "default": "",
+            "kind": "text"
+          }
+        ],
+        "admin": true,
+        "selected": false,
+        "confirm": true
+      },
+      {
+        "key": "export-csv",
+        "label": "Export loaded report CSV",
+        "fields": [],
+        "admin": true,
+        "selected": false,
+        "confirm": false
+      }
+    ],
+    "admin": true,
+    "fixed": {},
+    "mode": "summary",
+    "columns": [],
+    "paged": true,
+    "description": "Confirm counted net collections. Closing locks further financial postings for that IST date; no automatic tax filing or accounting journal."
+  },
+  {
+    "key": "settings",
+    "label": "Hotel settings",
+    "fields": [],
+    "actions": [
+      {
+        "key": "settings-save",
+        "label": "Save hotel identity and tax",
+        "fields": [
+          {
+            "key": "hotelName",
+            "label": "Hotel name",
+            "default": "Grand Azure Hotel & Suites",
+            "kind": "text",
+            "row": "hotel_name"
+          },
+          {
+            "key": "hotelAddress",
+            "label": "Hotel address",
+            "default": "",
+            "kind": "text",
+            "row": "hotel_address"
+          },
+          {
+            "key": "taxId",
+            "label": "Tax registration ID (optional)",
+            "default": "",
+            "kind": "text",
+            "row": "hotel_tax_id"
+          },
+          {
+            "key": "roomTaxPct",
+            "label": "Room tax rate (%)",
+            "default": "0",
+            "kind": "text",
+            "row": "room_tax_pct"
+          },
+          {
+            "key": "checkInTime",
+            "label": "Check-in time (HH:mm)",
+            "default": "14:00",
+            "kind": "text",
+            "row": "check_in_time"
+          },
+          {
+            "key": "checkOutTime",
+            "label": "Check-out time (HH:mm)",
+            "default": "11:00",
+            "kind": "text",
+            "row": "check_out_time"
+          }
+        ],
+        "admin": true,
+        "selected": false,
+        "confirm": true
+      }
+    ],
+    "admin": true,
+    "fixed": {},
+    "mode": "table",
+    "columns": [],
+    "paged": false,
+    "description": "Configure real hotel details and verified tax rates before billing. Times are informational; current booking eligibility remains date-based."
+  },
+  {
+    "key": "audit",
+    "label": "Activity reports",
+    "fields": [],
+    "actions": [
+      {
+        "key": "export-csv",
+        "label": "Export loaded report CSV",
+        "fields": [],
+        "admin": true,
+        "selected": false,
+        "confirm": false
+      }
+    ],
+    "admin": true,
+    "fixed": {},
+    "mode": "table",
+    "columns": [],
+    "paged": true,
+    "description": "Live activity records for supported operations; no fabricated events."
+  }
+]

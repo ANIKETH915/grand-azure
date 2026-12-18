@@ -1,0 +1,546 @@
+[
+  {
+    "key": "floor",
+    "label": "Floor map",
+    "fields": [
+      {
+        "key": "floor",
+        "label": "Floor",
+        "default": "1",
+        "kind": "text"
+      }
+    ],
+    "actions": [
+      {
+        "key": "room-ready",
+        "label": "Mark selected room ready",
+        "fields": [
+          {
+            "key": "roomId",
+            "label": "Room ID",
+            "default": "",
+            "kind": "text",
+            "row": "room_id"
+          }
+        ],
+        "admin": false,
+        "selected": true,
+        "confirm": true
+      },
+      {
+        "key": "task-create",
+        "label": "Create room task",
+        "fields": [
+          {
+            "key": "roomId",
+            "label": "Room ID",
+            "default": "",
+            "kind": "text",
+            "row": "room_id"
+          },
+          {
+            "key": "kind",
+            "label": "Task type",
+            "default": "HOUSEKEEPING",
+            "kind": "text",
+            "choices": [
+              "HOUSEKEEPING",
+              "MAINTENANCE",
+              "GUEST_REQUEST"
+            ]
+          },
+          {
+            "key": "description",
+            "label": "Description",
+            "default": "",
+            "kind": "text"
+          },
+          {
+            "key": "priority",
+            "label": "Priority",
+            "default": "NORMAL",
+            "kind": "text",
+            "choices": [
+              "NORMAL",
+              "HIGH",
+              "URGENT"
+            ]
+          },
+          {
+            "key": "assignee",
+            "label": "Assigned employee (name)",
+            "default": "",
+            "kind": "text"
+          }
+        ],
+        "admin": false,
+        "selected": true,
+        "confirm": false
+      },
+      {
+        "key": "room-hold",
+        "label": "Place room on maintenance hold",
+        "fields": [
+          {
+            "key": "roomId",
+            "label": "Room ID",
+            "kind": "text",
+            "default": "",
+            "row": "room_id"
+          }
+        ],
+        "admin": true,
+        "selected": true,
+        "confirm": true
+      },
+      {
+        "key": "room-release",
+        "label": "Release to cleaning",
+        "fields": [
+          {
+            "key": "roomId",
+            "label": "Room ID",
+            "kind": "text",
+            "default": "",
+            "row": "room_id"
+          }
+        ],
+        "admin": true,
+        "selected": true,
+        "confirm": true
+      }
+    ],
+    "admin": false,
+    "fixed": {},
+    "mode": "floor",
+    "columns": [],
+    "paged": true,
+    "description": "Schematic room grid from actual room records. Marking a cleaned room ready completes its outstanding housekeeping tasks; unresolved maintenance blocks readiness."
+  },
+  {
+    "key": "calendar",
+    "label": "Reservation calendar",
+    "fields": [
+      {
+        "key": "from",
+        "label": "From date",
+        "default": "TODAY",
+        "kind": "date"
+      },
+      {
+        "key": "to",
+        "label": "To date",
+        "default": "NEXT_WEEK",
+        "kind": "date"
+      }
+    ],
+    "actions": [],
+    "admin": false,
+    "fixed": {},
+    "mode": "calendar",
+    "columns": [],
+    "paged": true,
+    "description": "Stay bars use the half-open date interval (checkout day is not an occupied night). Page through reservations for busy hotels."
+  },
+  {
+    "key": "tasks",
+    "label": "Housekeeping",
+    "fields": [],
+    "actions": [
+      {
+        "key": "task-create",
+        "label": "Log task",
+        "fields": [
+          {
+            "key": "roomId",
+            "label": "Room",
+            "default": "",
+            "kind": "room"
+          },
+          {
+            "key": "description",
+            "label": "Description",
+            "default": "",
+            "kind": "text"
+          },
+          {
+            "key": "priority",
+            "label": "Priority",
+            "default": "NORMAL",
+            "kind": "text",
+            "choices": [
+              "NORMAL",
+              "HIGH",
+              "URGENT"
+            ]
+          },
+          {
+            "key": "assignee",
+            "label": "Assigned employee (name)",
+            "default": "",
+            "kind": "text"
+          }
+        ],
+        "admin": false,
+        "selected": false,
+        "confirm": false
+      },
+      {
+        "key": "task-update",
+        "label": "Update task",
+        "fields": [
+          {
+            "key": "id",
+            "label": "Task ID",
+            "default": "",
+            "kind": "text",
+            "row": "id"
+          },
+          {
+            "key": "status",
+            "label": "Next status",
+            "default": "IN_PROGRESS",
+            "kind": "text",
+            "choices": [
+              "IN_PROGRESS",
+              "COMPLETED"
+            ]
+          },
+          {
+            "key": "assignee",
+            "label": "Assigned employee (name)",
+            "default": "",
+            "kind": "text",
+            "row": "assignee"
+          }
+        ],
+        "admin": false,
+        "selected": true,
+        "confirm": false
+      }
+    ],
+    "admin": false,
+    "fixed": {
+      "kind": "HOUSEKEEPING"
+    },
+    "mode": "table",
+    "columns": [],
+    "paged": true,
+    "description": "Record work, assign by name, start and complete. Room readiness is a separate validated action on the floor map."
+  },
+  {
+    "key": "tasks",
+    "label": "Maintenance",
+    "fields": [],
+    "actions": [
+      {
+        "key": "task-create",
+        "label": "Log task",
+        "fields": [
+          {
+            "key": "roomId",
+            "label": "Room",
+            "default": "",
+            "kind": "room"
+          },
+          {
+            "key": "description",
+            "label": "Description",
+            "default": "",
+            "kind": "text"
+          },
+          {
+            "key": "priority",
+            "label": "Priority",
+            "default": "NORMAL",
+            "kind": "text",
+            "choices": [
+              "NORMAL",
+              "HIGH",
+              "URGENT"
+            ]
+          },
+          {
+            "key": "assignee",
+            "label": "Assigned employee (name)",
+            "default": "",
+            "kind": "text"
+          }
+        ],
+        "admin": false,
+        "selected": false,
+        "confirm": false
+      },
+      {
+        "key": "task-update",
+        "label": "Update task",
+        "fields": [
+          {
+            "key": "id",
+            "label": "Task ID",
+            "default": "",
+            "kind": "text",
+            "row": "id"
+          },
+          {
+            "key": "status",
+            "label": "Next status",
+            "default": "IN_PROGRESS",
+            "kind": "text",
+            "choices": [
+              "IN_PROGRESS",
+              "COMPLETED"
+            ]
+          },
+          {
+            "key": "assignee",
+            "label": "Assigned employee (name)",
+            "default": "",
+            "kind": "text",
+            "row": "assignee"
+          }
+        ],
+        "admin": false,
+        "selected": true,
+        "confirm": false
+      }
+    ],
+    "admin": false,
+    "fixed": {
+      "kind": "MAINTENANCE"
+    },
+    "mode": "table",
+    "columns": [],
+    "paged": true,
+    "description": "Record work, assign by name, start and complete. Room readiness is a separate validated action on the floor map."
+  },
+  {
+    "key": "tasks",
+    "label": "Guest requests",
+    "fields": [],
+    "actions": [
+      {
+        "key": "task-create",
+        "label": "Log task",
+        "fields": [
+          {
+            "key": "roomId",
+            "label": "Room",
+            "default": "",
+            "kind": "room"
+          },
+          {
+            "key": "description",
+            "label": "Description",
+            "default": "",
+            "kind": "text"
+          },
+          {
+            "key": "priority",
+            "label": "Priority",
+            "default": "NORMAL",
+            "kind": "text",
+            "choices": [
+              "NORMAL",
+              "HIGH",
+              "URGENT"
+            ]
+          },
+          {
+            "key": "assignee",
+            "label": "Assigned employee (name)",
+            "default": "",
+            "kind": "text"
+          }
+        ],
+        "admin": false,
+        "selected": false,
+        "confirm": false
+      },
+      {
+        "key": "task-update",
+        "label": "Update task",
+        "fields": [
+          {
+            "key": "id",
+            "label": "Task ID",
+            "default": "",
+            "kind": "text",
+            "row": "id"
+          },
+          {
+            "key": "status",
+            "label": "Next status",
+            "default": "IN_PROGRESS",
+            "kind": "text",
+            "choices": [
+              "IN_PROGRESS",
+              "COMPLETED"
+            ]
+          },
+          {
+            "key": "assignee",
+            "label": "Assigned employee (name)",
+            "default": "",
+            "kind": "text",
+            "row": "assignee"
+          }
+        ],
+        "admin": false,
+        "selected": true,
+        "confirm": false
+      }
+    ],
+    "admin": false,
+    "fixed": {
+      "kind": "GUEST_REQUEST"
+    },
+    "mode": "table",
+    "columns": [],
+    "paged": true,
+    "description": "Record work, assign by name, start and complete. Room readiness is a separate validated action on the floor map."
+  },
+  {
+    "key": "inventory",
+    "label": "Inventory",
+    "fields": [],
+    "actions": [
+      {
+        "key": "inventory-save",
+        "label": "Add stock item",
+        "fields": [
+          {
+            "key": "sku",
+            "label": "SKU",
+            "default": "",
+            "kind": "text"
+          },
+          {
+            "key": "name",
+            "label": "Item name",
+            "default": "",
+            "kind": "text"
+          },
+          {
+            "key": "category",
+            "label": "Category",
+            "default": "",
+            "kind": "text"
+          },
+          {
+            "key": "unit",
+            "label": "Unit",
+            "default": "pcs",
+            "kind": "text"
+          },
+          {
+            "key": "reorderLevel",
+            "label": "Reorder threshold",
+            "default": "10",
+            "kind": "text"
+          }
+        ],
+        "admin": true,
+        "selected": false,
+        "confirm": false
+      },
+      {
+        "key": "inventory-save",
+        "label": "Edit item",
+        "fields": [
+          {
+            "key": "id",
+            "label": "Item ID",
+            "default": "",
+            "kind": "text",
+            "row": "id"
+          },
+          {
+            "key": "sku",
+            "label": "SKU",
+            "default": "",
+            "kind": "text",
+            "row": "sku"
+          },
+          {
+            "key": "name",
+            "label": "Item name",
+            "default": "",
+            "kind": "text",
+            "row": "name"
+          },
+          {
+            "key": "category",
+            "label": "Category",
+            "default": "",
+            "kind": "text",
+            "row": "category"
+          },
+          {
+            "key": "unit",
+            "label": "Unit",
+            "default": "",
+            "kind": "text",
+            "row": "unit"
+          },
+          {
+            "key": "reorderLevel",
+            "label": "Reorder threshold",
+            "default": "",
+            "kind": "text",
+            "row": "reorder_level"
+          }
+        ],
+        "admin": true,
+        "selected": true,
+        "confirm": false
+      },
+      {
+        "key": "stock",
+        "label": "Record movement",
+        "fields": [
+          {
+            "key": "itemId",
+            "label": "Item ID",
+            "default": "",
+            "kind": "text",
+            "row": "id"
+          },
+          {
+            "key": "delta",
+            "label": "Quantity change (+in / -out)",
+            "default": "1",
+            "kind": "text"
+          },
+          {
+            "key": "reason",
+            "label": "Reason",
+            "default": "",
+            "kind": "text"
+          }
+        ],
+        "admin": false,
+        "selected": true,
+        "confirm": true
+      }
+    ],
+    "admin": false,
+    "fixed": {},
+    "mode": "table",
+    "columns": [],
+    "paged": true,
+    "description": "Low-stock alerts are derived from stock and reorder threshold. All quantity changes are recorded; negative stock is rejected."
+  },
+  {
+    "key": "movements",
+    "label": "Stock history",
+    "fields": [],
+    "actions": [],
+    "admin": false,
+    "fixed": {},
+    "mode": "table",
+    "columns": [],
+    "paged": true,
+    "description": "Recorded stock movements with employee and timestamp."
+  }
+]
