@@ -1,0 +1,1343 @@
+{
+  "Billing": [
+    {
+      "key": "folios",
+      "label": "Guest folios",
+      "fields": [],
+      "actions": [
+        {
+          "key": "open-folio",
+          "label": "Open folio",
+          "fields": [
+            {
+              "key": "bookingId",
+              "label": "Reservation ID",
+              "default": "",
+              "kind": "text",
+              "row": "booking_id"
+            }
+          ],
+          "admin": false,
+          "selected": true,
+          "confirm": false
+        },
+        {
+          "key": "view-bill",
+          "label": "View selected bill",
+          "fields": [],
+          "admin": false,
+          "selected": true,
+          "confirm": false
+        },
+        {
+          "key": "view-payments",
+          "label": "Payment history",
+          "fields": [],
+          "admin": false,
+          "selected": true,
+          "confirm": false
+        }
+      ],
+      "admin": false,
+      "fixed": {},
+      "mode": "table",
+      "columns": [
+        "booking_id",
+        "guest",
+        "room_number",
+        "check_in",
+        "check_out",
+        "total_amount",
+        "booking_status",
+        "payment_status",
+        "invoice_id"
+      ],
+      "paged": true,
+      "description": "Select a reservation to open or review its billing account. New stays require an issued invoice before checkout."
+    },
+    {
+      "key": "bill",
+      "label": "Bill & charges",
+      "fields": [
+        {
+          "key": "bookingId",
+          "label": "Reservation ID",
+          "default": "",
+          "kind": "booking"
+        }
+      ],
+      "actions": [
+        {
+          "key": "open-folio",
+          "label": "Open billing account",
+          "fields": [],
+          "admin": false,
+          "selected": false,
+          "confirm": false
+        },
+        {
+          "key": "charge",
+          "label": "Post service charge",
+          "fields": [
+            {
+              "key": "serviceId",
+              "label": "Service",
+              "default": "",
+              "kind": "service"
+            },
+            {
+              "key": "quantity",
+              "label": "Quantity",
+              "default": "1",
+              "kind": "number"
+            }
+          ],
+          "admin": false,
+          "selected": false,
+          "confirm": false
+        },
+        {
+          "key": "payment",
+          "label": "Record payment",
+          "fields": [
+            {
+              "key": "method",
+              "label": "Payment method",
+              "default": "CASH",
+              "kind": "text",
+              "choices": [
+                "CASH",
+                "UPI",
+                "CREDIT_CARD",
+                "DEBIT_CARD",
+                "NET_BANKING"
+              ]
+            },
+            {
+              "key": "amount",
+              "label": "Amount (INR)",
+              "default": "",
+              "kind": "number"
+            },
+            {
+              "key": "reference",
+              "label": "Unique receipt / payment reference",
+              "default": "AUTO_REF",
+              "kind": "text"
+            }
+          ],
+          "admin": false,
+          "selected": false,
+          "confirm": true
+        },
+        {
+          "key": "discount",
+          "label": "Set discount",
+          "fields": [
+            {
+              "key": "amount",
+              "label": "Discount (INR)",
+              "default": "0",
+              "kind": "number"
+            },
+            {
+              "key": "reason",
+              "label": "Reason",
+              "default": "",
+              "kind": "text"
+            }
+          ],
+          "admin": true,
+          "selected": false,
+          "confirm": true
+        },
+        {
+          "key": "finalize",
+          "label": "Issue final invoice",
+          "fields": [],
+          "admin": false,
+          "selected": false,
+          "confirm": true
+        },
+        {
+          "key": "pdf",
+          "label": "Download / print invoice",
+          "fields": [],
+          "admin": false,
+          "selected": false,
+          "confirm": false
+        }
+      ],
+      "admin": false,
+      "fixed": {},
+      "mode": "bill",
+      "columns": [],
+      "paged": false,
+      "description": "Only checked-in guests can receive service charges. Record advance, partial and split payments as separate receipts; no online payment processing. Final invoices are immutable."
+    },
+    {
+      "key": "payments",
+      "label": "Payments & refunds",
+      "fields": [
+        {
+          "key": "bookingId",
+          "label": "Reservation ID",
+          "default": "",
+          "kind": "booking"
+        }
+      ],
+      "actions": [
+        {
+          "key": "refund",
+          "label": "Record refund",
+          "fields": [
+            {
+              "key": "paymentId",
+              "label": "Payment ID",
+              "default": "",
+              "kind": "text",
+              "row": "payment_id"
+            },
+            {
+              "key": "amount",
+              "label": "Refund (INR)",
+              "default": "",
+              "kind": "number"
+            },
+            {
+              "key": "reason",
+              "label": "Reason",
+              "default": "",
+              "kind": "text"
+            }
+          ],
+          "admin": true,
+          "selected": true,
+          "confirm": true
+        }
+      ],
+      "admin": false,
+      "fixed": {},
+      "mode": "table",
+      "columns": [],
+      "paged": false,
+      "description": "Refunds record money already returned, limited to the received amount, before invoice issue."
+    },
+    {
+      "key": "catalog",
+      "label": "Service catalog",
+      "fields": [],
+      "actions": [
+        {
+          "key": "service-save",
+          "label": "Add service",
+          "fields": [
+            {
+              "key": "name",
+              "label": "Service name",
+              "default": "",
+              "kind": "text"
+            },
+            {
+              "key": "category",
+              "label": "Category",
+              "default": "",
+              "kind": "text"
+            },
+            {
+              "key": "price",
+              "label": "Unit price (INR)",
+              "default": "0",
+              "kind": "text"
+            },
+            {
+              "key": "taxPct",
+              "label": "Configured tax (%)",
+              "default": "0",
+              "kind": "text"
+            },
+            {
+              "key": "active",
+              "label": "Active",
+              "default": "true",
+              "kind": "text",
+              "choices": [
+                "true",
+                "false"
+              ]
+            }
+          ],
+          "admin": true,
+          "selected": false,
+          "confirm": false
+        },
+        {
+          "key": "service-save",
+          "label": "Edit service",
+          "fields": [
+            {
+              "key": "id",
+              "label": "Service ID",
+              "default": "",
+              "kind": "text",
+              "row": "id"
+            },
+            {
+              "key": "name",
+              "label": "Service name",
+              "default": "",
+              "kind": "text",
+              "row": "name"
+            },
+            {
+              "key": "category",
+              "label": "Category",
+              "default": "",
+              "kind": "text",
+              "row": "category"
+            },
+            {
+              "key": "price",
+              "label": "Unit price (INR)",
+              "default": "",
+              "kind": "text",
+              "row": "price"
+            },
+            {
+              "key": "taxPct",
+              "label": "Configured tax (%)",
+              "default": "",
+              "kind": "text",
+              "row": "tax_pct"
+            },
+            {
+              "key": "active",
+              "label": "Active",
+              "default": "true",
+              "kind": "text",
+              "choices": [
+                "true",
+                "false"
+              ],
+              "row": "active"
+            }
+          ],
+          "admin": true,
+          "selected": true,
+          "confirm": false
+        }
+      ],
+      "admin": false,
+      "fixed": {},
+      "mode": "table",
+      "columns": [],
+      "paged": true,
+      "description": "Admin configures service prices and tax. Changes do not affect already posted charges."
+    }
+  ],
+  "Smart tools": [
+    {
+      "key": "allocation",
+      "label": "Room recommendations",
+      "fields": [
+        {
+          "key": "from",
+          "label": "From date",
+          "default": "TODAY",
+          "kind": "date"
+        },
+        {
+          "key": "to",
+          "label": "To date",
+          "default": "NEXT_WEEK",
+          "kind": "date"
+        },
+        {
+          "key": "guests",
+          "label": "Guests",
+          "default": "2",
+          "kind": "text"
+        },
+        {
+          "key": "budget",
+          "label": "Nightly budget (INR)",
+          "default": "10000",
+          "kind": "text"
+        },
+        {
+          "key": "floor",
+          "label": "Preferred floor (-1 = any)",
+          "default": "-1",
+          "kind": "text"
+        },
+        {
+          "key": "type",
+          "label": "Preferred category",
+          "default": "ANY",
+          "kind": "text",
+          "choices": [
+            "ANY",
+            "STANDARD",
+            "DELUXE",
+            "SUITE",
+            "LUXURY_SUITE",
+            "PRESIDENTIAL_SUITE"
+          ]
+        }
+      ],
+      "actions": [
+        {
+          "key": "allocate",
+          "label": "Book selected room",
+          "fields": [
+            {
+              "key": "customerId",
+              "label": "Guest",
+              "default": "",
+              "kind": "guest"
+            }
+          ],
+          "admin": false,
+          "selected": true,
+          "confirm": true
+        }
+      ],
+      "admin": false,
+      "fixed": {},
+      "mode": "table",
+      "columns": [
+        "room_id",
+        "room_number",
+        "room_type",
+        "floor",
+        "capacity",
+        "price",
+        "stay_total",
+        "status",
+        "score"
+      ],
+      "paged": true,
+      "description": "Ranked by availability, capacity, budget, current readiness, floor and category. Price and availability are revalidated when you book."
+    },
+    {
+      "key": "pricing",
+      "label": "Price recommendations",
+      "fields": [
+        {
+          "key": "date",
+          "label": "Demand date",
+          "default": "TODAY",
+          "kind": "date"
+        }
+      ],
+      "actions": [
+        {
+          "key": "price-apply",
+          "label": "Approve room base rate",
+          "fields": [
+            {
+              "key": "roomId",
+              "label": "Room ID",
+              "default": "",
+              "kind": "text",
+              "row": "room_id"
+            },
+            {
+              "key": "expectedBase",
+              "label": "Current base (INR)",
+              "default": "",
+              "kind": "text",
+              "row": "price"
+            },
+            {
+              "key": "rate",
+              "label": "New base rate (INR)",
+              "default": "",
+              "kind": "text",
+              "row": "recommended"
+            }
+          ],
+          "admin": true,
+          "selected": true,
+          "confirm": true
+        }
+      ],
+      "admin": true,
+      "fixed": {},
+      "mode": "table",
+      "columns": [
+        "room_id",
+        "room_number",
+        "room_type",
+        "price",
+        "inventory",
+        "booked",
+        "occupancy_pct",
+        "adjustment_pct",
+        "recommended"
+      ],
+      "paged": true,
+      "description": "Scheduled demand, weekend and active seasonal rules. Approval changes the current room base rate for future bookings, not a date-specific rate or existing reservation."
+    },
+    {
+      "key": "rules",
+      "label": "Seasonal rules",
+      "fields": [],
+      "actions": [
+        {
+          "key": "rule-save",
+          "label": "Add rule",
+          "fields": [
+            {
+              "key": "type",
+              "label": "Category",
+              "default": "DELUXE",
+              "kind": "text",
+              "choices": [
+                "STANDARD",
+                "DELUXE",
+                "SUITE",
+                "LUXURY_SUITE",
+                "PRESIDENTIAL_SUITE"
+              ]
+            },
+            {
+              "key": "from",
+              "label": "From date",
+              "default": "TODAY",
+              "kind": "date"
+            },
+            {
+              "key": "to",
+              "label": "To date",
+              "default": "NEXT_WEEK",
+              "kind": "date"
+            },
+            {
+              "key": "min",
+              "label": "Minimum rate (INR)",
+              "default": "1000",
+              "kind": "text"
+            },
+            {
+              "key": "max",
+              "label": "Maximum rate (INR)",
+              "default": "10000",
+              "kind": "text"
+            },
+            {
+              "key": "adjustment",
+              "label": "Adjustment (%)",
+              "default": "10",
+              "kind": "text"
+            },
+            {
+              "key": "active",
+              "label": "Active",
+              "default": "true",
+              "kind": "text",
+              "choices": [
+                "true",
+                "false"
+              ]
+            }
+          ],
+          "admin": true,
+          "selected": false,
+          "confirm": false
+        },
+        {
+          "key": "rule-save",
+          "label": "Edit rule",
+          "fields": [
+            {
+              "key": "id",
+              "label": "Rule ID",
+              "default": "",
+              "kind": "text",
+              "row": "id"
+            },
+            {
+              "key": "type",
+              "label": "Category",
+              "default": "DELUXE",
+              "kind": "text",
+              "choices": [
+                "STANDARD",
+                "DELUXE",
+                "SUITE",
+                "LUXURY_SUITE",
+                "PRESIDENTIAL_SUITE"
+              ],
+              "row": "room_type"
+            },
+            {
+              "key": "from",
+              "label": "Start",
+              "default": "TODAY",
+              "kind": "date",
+              "row": "start_date"
+            },
+            {
+              "key": "to",
+              "label": "End",
+              "default": "NEXT_WEEK",
+              "kind": "date",
+              "row": "end_date"
+            },
+            {
+              "key": "min",
+              "label": "Minimum rate",
+              "default": "",
+              "kind": "text",
+              "row": "min_rate"
+            },
+            {
+              "key": "max",
+              "label": "Maximum rate",
+              "default": "",
+              "kind": "text",
+              "row": "max_rate"
+            },
+            {
+              "key": "adjustment",
+              "label": "Adjustment (%)",
+              "default": "",
+              "kind": "text",
+              "row": "adjustment"
+            },
+            {
+              "key": "active",
+              "label": "Active",
+              "default": "true",
+              "kind": "text",
+              "choices": [
+                "true",
+                "false"
+              ],
+              "row": "active"
+            }
+          ],
+          "admin": true,
+          "selected": true,
+          "confirm": false
+        }
+      ],
+      "admin": true,
+      "fixed": {},
+      "mode": "table",
+      "columns": [],
+      "paged": true,
+      "description": "Latest active matching category rule wins. Rate limits apply to recommendations; admin explicitly approves a base-rate change."
+    }
+  ],
+  "Operations": [
+    {
+      "key": "floor",
+      "label": "Floor map",
+      "fields": [
+        {
+          "key": "floor",
+          "label": "Floor",
+          "default": "1",
+          "kind": "text"
+        }
+      ],
+      "actions": [
+        {
+          "key": "room-ready",
+          "label": "Mark selected room ready",
+          "fields": [
+            {
+              "key": "roomId",
+              "label": "Room ID",
+              "default": "",
+              "kind": "text",
+              "row": "room_id"
+            }
+          ],
+          "admin": false,
+          "selected": true,
+          "confirm": true
+        },
+        {
+          "key": "task-create",
+          "label": "Create room task",
+          "fields": [
+            {
+              "key": "roomId",
+              "label": "Room ID",
+              "default": "",
+              "kind": "text",
+              "row": "room_id"
+            },
+            {
+              "key": "kind",
+              "label": "Task type",
+              "default": "HOUSEKEEPING",
+              "kind": "text",
+              "choices": [
+                "HOUSEKEEPING",
+                "MAINTENANCE",
+                "GUEST_REQUEST"
+              ]
+            },
+            {
+              "key": "description",
+              "label": "Description",
+              "default": "",
+              "kind": "text"
+            },
+            {
+              "key": "priority",
+              "label": "Priority",
+              "default": "NORMAL",
+              "kind": "text",
+              "choices": [
+                "NORMAL",
+                "HIGH",
+                "URGENT"
+              ]
+            },
+            {
+              "key": "assignee",
+              "label": "Assigned employee (name)",
+              "default": "",
+              "kind": "text"
+            }
+          ],
+          "admin": false,
+          "selected": true,
+          "confirm": false
+        },
+        {
+          "key": "room-hold",
+          "label": "Place room on maintenance hold",
+          "fields": [
+            {
+              "key": "roomId",
+              "label": "Room ID",
+              "kind": "text",
+              "default": "",
+              "row": "room_id"
+            }
+          ],
+          "admin": true,
+          "selected": true,
+          "confirm": true
+        },
+        {
+          "key": "room-release",
+          "label": "Release to cleaning",
+          "fields": [
+            {
+              "key": "roomId",
+              "label": "Room ID",
+              "kind": "text",
+              "default": "",
+              "row": "room_id"
+            }
+          ],
+          "admin": true,
+          "selected": true,
+          "confirm": true
+        }
+      ],
+      "admin": false,
+      "fixed": {},
+      "mode": "floor",
+      "columns": [],
+      "paged": true,
+      "description": "Schematic room grid from actual room records. Marking a cleaned room ready completes its outstanding housekeeping tasks; unresolved maintenance blocks readiness."
+    },
+    {
+      "key": "calendar",
+      "label": "Reservation calendar",
+      "fields": [
+        {
+          "key": "from",
+          "label": "From date",
+          "default": "TODAY",
+          "kind": "date"
+        },
+        {
+          "key": "to",
+          "label": "To date",
+          "default": "NEXT_WEEK",
+          "kind": "date"
+        }
+      ],
+      "actions": [],
+      "admin": false,
+      "fixed": {},
+      "mode": "calendar",
+      "columns": [],
+      "paged": true,
+      "description": "Stay bars use the half-open date interval (checkout day is not an occupied night). Page through reservations for busy hotels."
+    },
+    {
+      "key": "tasks",
+      "label": "Housekeeping",
+      "fields": [],
+      "actions": [
+        {
+          "key": "task-create",
+          "label": "Log task",
+          "fields": [
+            {
+              "key": "roomId",
+              "label": "Room",
+              "default": "",
+              "kind": "room"
+            },
+            {
+              "key": "description",
+              "label": "Description",
+              "default": "",
+              "kind": "text"
+            },
+            {
+              "key": "priority",
+              "label": "Priority",
+              "default": "NORMAL",
+              "kind": "text",
+              "choices": [
+                "NORMAL",
+                "HIGH",
+                "URGENT"
+              ]
+            },
+            {
+              "key": "assignee",
+              "label": "Assigned employee (name)",
+              "default": "",
+              "kind": "text"
+            }
+          ],
+          "admin": false,
+          "selected": false,
+          "confirm": false
+        },
+        {
+          "key": "task-update",
+          "label": "Update task",
+          "fields": [
+            {
+              "key": "id",
+              "label": "Task ID",
+              "default": "",
+              "kind": "text",
+              "row": "id"
+            },
+            {
+              "key": "status",
+              "label": "Next status",
+              "default": "IN_PROGRESS",
+              "kind": "text",
+              "choices": [
+                "IN_PROGRESS",
+                "COMPLETED"
+              ]
+            },
+            {
+              "key": "assignee",
+              "label": "Assigned employee (name)",
+              "default": "",
+              "kind": "text",
+              "row": "assignee"
+            }
+          ],
+          "admin": false,
+          "selected": true,
+          "confirm": false
+        }
+      ],
+      "admin": false,
+      "fixed": {
+        "kind": "HOUSEKEEPING"
+      },
+      "mode": "table",
+      "columns": [],
+      "paged": true,
+      "description": "Record work, assign by name, start and complete. Room readiness is a separate validated action on the floor map."
+    },
+    {
+      "key": "tasks",
+      "label": "Maintenance",
+      "fields": [],
+      "actions": [
+        {
+          "key": "task-create",
+          "label": "Log task",
+          "fields": [
+            {
+              "key": "roomId",
+              "label": "Room",
+              "default": "",
+              "kind": "room"
+            },
+            {
+              "key": "description",
+              "label": "Description",
+              "default": "",
+              "kind": "text"
+            },
+            {
+              "key": "priority",
+              "label": "Priority",
+              "default": "NORMAL",
+              "kind": "text",
+              "choices": [
+                "NORMAL",
+                "HIGH",
+                "URGENT"
+              ]
+            },
+            {
+              "key": "assignee",
+              "label": "Assigned employee (name)",
+              "default": "",
+              "kind": "text"
+            }
+          ],
+          "admin": false,
+          "selected": false,
+          "confirm": false
+        },
+        {
+          "key": "task-update",
+          "label": "Update task",
+          "fields": [
+            {
+              "key": "id",
+              "label": "Task ID",
+              "default": "",
+              "kind": "text",
+              "row": "id"
+            },
+            {
+              "key": "status",
+              "label": "Next status",
+              "default": "IN_PROGRESS",
+              "kind": "text",
+              "choices": [
+                "IN_PROGRESS",
+                "COMPLETED"
+              ]
+            },
+            {
+              "key": "assignee",
+              "label": "Assigned employee (name)",
+              "default": "",
+              "kind": "text",
+              "row": "assignee"
+            }
+          ],
+          "admin": false,
+          "selected": true,
+          "confirm": false
+        }
+      ],
+      "admin": false,
+      "fixed": {
+        "kind": "MAINTENANCE"
+      },
+      "mode": "table",
+      "columns": [],
+      "paged": true,
+      "description": "Record work, assign by name, start and complete. Room readiness is a separate validated action on the floor map."
+    },
+    {
+      "key": "tasks",
+      "label": "Guest requests",
+      "fields": [],
+      "actions": [
+        {
+          "key": "task-create",
+          "label": "Log task",
+          "fields": [
+            {
+              "key": "roomId",
+              "label": "Room",
+              "default": "",
+              "kind": "room"
+            },
+            {
+              "key": "description",
+              "label": "Description",
+              "default": "",
+              "kind": "text"
+            },
+            {
+              "key": "priority",
+              "label": "Priority",
+              "default": "NORMAL",
+              "kind": "text",
+              "choices": [
+                "NORMAL",
+                "HIGH",
+                "URGENT"
+              ]
+            },
+            {
+              "key": "assignee",
+              "label": "Assigned employee (name)",
+              "default": "",
+              "kind": "text"
+            }
+          ],
+          "admin": false,
+          "selected": false,
+          "confirm": false
+        },
+        {
+          "key": "task-update",
+          "label": "Update task",
+          "fields": [
+            {
+              "key": "id",
+              "label": "Task ID",
+              "default": "",
+              "kind": "text",
+              "row": "id"
+            },
+            {
+              "key": "status",
+              "label": "Next status",
+              "default": "IN_PROGRESS",
+              "kind": "text",
+              "choices": [
+                "IN_PROGRESS",
+                "COMPLETED"
+              ]
+            },
+            {
+              "key": "assignee",
+              "label": "Assigned employee (name)",
+              "default": "",
+              "kind": "text",
+              "row": "assignee"
+            }
+          ],
+          "admin": false,
+          "selected": true,
+          "confirm": false
+        }
+      ],
+      "admin": false,
+      "fixed": {
+        "kind": "GUEST_REQUEST"
+      },
+      "mode": "table",
+      "columns": [],
+      "paged": true,
+      "description": "Record work, assign by name, start and complete. Room readiness is a separate validated action on the floor map."
+    },
+    {
+      "key": "inventory",
+      "label": "Inventory",
+      "fields": [],
+      "actions": [
+        {
+          "key": "inventory-save",
+          "label": "Add stock item",
+          "fields": [
+            {
+              "key": "sku",
+              "label": "SKU",
+              "default": "",
+              "kind": "text"
+            },
+            {
+              "key": "name",
+              "label": "Item name",
+              "default": "",
+              "kind": "text"
+            },
+            {
+              "key": "category",
+              "label": "Category",
+              "default": "",
+              "kind": "text"
+            },
+            {
+              "key": "unit",
+              "label": "Unit",
+              "default": "pcs",
+              "kind": "text"
+            },
+            {
+              "key": "reorderLevel",
+              "label": "Reorder threshold",
+              "default": "10",
+              "kind": "text"
+            }
+          ],
+          "admin": true,
+          "selected": false,
+          "confirm": false
+        },
+        {
+          "key": "inventory-save",
+          "label": "Edit item",
+          "fields": [
+            {
+              "key": "id",
+              "label": "Item ID",
+              "default": "",
+              "kind": "text",
+              "row": "id"
+            },
+            {
+              "key": "sku",
+              "label": "SKU",
+              "default": "",
+              "kind": "text",
+              "row": "sku"
+            },
+            {
+              "key": "name",
+              "label": "Item name",
+              "default": "",
+              "kind": "text",
+              "row": "name"
+            },
+            {
+              "key": "category",
+              "label": "Category",
+              "default": "",
+              "kind": "text",
+              "row": "category"
+            },
+            {
+              "key": "unit",
+              "label": "Unit",
+              "default": "",
+              "kind": "text",
+              "row": "unit"
+            },
+            {
+              "key": "reorderLevel",
+              "label": "Reorder threshold",
+              "default": "",
+              "kind": "text",
+              "row": "reorder_level"
+            }
+          ],
+          "admin": true,
+          "selected": true,
+          "confirm": false
+        },
+        {
+          "key": "stock",
+          "label": "Record movement",
+          "fields": [
+            {
+              "key": "itemId",
+              "label": "Item ID",
+              "default": "",
+              "kind": "text",
+              "row": "id"
+            },
+            {
+              "key": "delta",
+              "label": "Quantity change (+in / -out)",
+              "default": "1",
+              "kind": "text"
+            },
+            {
+              "key": "reason",
+              "label": "Reason",
+              "default": "",
+              "kind": "text"
+            }
+          ],
+          "admin": false,
+          "selected": true,
+          "confirm": true
+        }
+      ],
+      "admin": false,
+      "fixed": {},
+      "mode": "table",
+      "columns": [],
+      "paged": true,
+      "description": "Low-stock alerts are derived from stock and reorder threshold. All quantity changes are recorded; negative stock is rejected."
+    },
+    {
+      "key": "movements",
+      "label": "Stock history",
+      "fields": [],
+      "actions": [],
+      "admin": false,
+      "fixed": {},
+      "mode": "table",
+      "columns": [],
+      "paged": true,
+      "description": "Recorded stock movements with employee and timestamp."
+    }
+  ],
+  "Reports & settings": [
+    {
+      "key": "analytics",
+      "label": "Financial analytics",
+      "fields": [
+        {
+          "key": "from",
+          "label": "From date",
+          "default": "MONTH_START",
+          "kind": "date"
+        },
+        {
+          "key": "to",
+          "label": "Through date",
+          "default": "TODAY",
+          "kind": "date"
+        }
+      ],
+      "actions": [
+        {
+          "key": "export-csv",
+          "label": "Export loaded report CSV",
+          "fields": [],
+          "admin": true,
+          "selected": false,
+          "confirm": false
+        }
+      ],
+      "admin": true,
+      "fixed": {},
+      "mode": "summary",
+      "columns": [],
+      "paged": false,
+      "description": "Actual issued totals, collections, refunds, open-folio balances (up to 500), current occupancy counts and recorded stay-night rate. Collections are not accounting revenue; historical occupancy / RevPAR need inventory history."
+    },
+    {
+      "key": "closing",
+      "label": "Daily closing",
+      "fields": [],
+      "actions": [
+        {
+          "key": "close-day",
+          "label": "Reconcile and close today",
+          "fields": [
+            {
+              "key": "counted",
+              "label": "Counted net collections (INR)",
+              "default": "",
+              "kind": "text"
+            },
+            {
+              "key": "notes",
+              "label": "Reconciliation notes",
+              "default": "",
+              "kind": "text"
+            }
+          ],
+          "admin": true,
+          "selected": false,
+          "confirm": true
+        },
+        {
+          "key": "export-csv",
+          "label": "Export loaded report CSV",
+          "fields": [],
+          "admin": true,
+          "selected": false,
+          "confirm": false
+        }
+      ],
+      "admin": true,
+      "fixed": {},
+      "mode": "summary",
+      "columns": [],
+      "paged": true,
+      "description": "Confirm counted net collections. Closing locks further financial postings for that IST date; no automatic tax filing or accounting journal."
+    },
+    {
+      "key": "settings",
+      "label": "Hotel settings",
+      "fields": [],
+      "actions": [
+        {
+          "key": "settings-save",
+          "label": "Save hotel identity and tax",
+          "fields": [
+            {
+              "key": "hotelName",
+              "label": "Hotel name",
+              "default": "Grand Azure Hotel & Suites",
+              "kind": "text",
+              "row": "hotel_name"
+            },
+            {
+              "key": "hotelAddress",
+              "label": "Hotel address",
+              "default": "",
+              "kind": "text",
+              "row": "hotel_address"
+            },
+            {
+              "key": "taxId",
+              "label": "Tax registration ID (optional)",
+              "default": "",
+              "kind": "text",
+              "row": "hotel_tax_id"
+            },
+            {
+              "key": "roomTaxPct",
+              "label": "Room tax rate (%)",
+              "default": "0",
+              "kind": "text",
+              "row": "room_tax_pct"
+            },
+            {
+              "key": "checkInTime",
+              "label": "Check-in time (HH:mm)",
+              "default": "14:00",
+              "kind": "text",
+              "row": "check_in_time"
+            },
+            {
+              "key": "checkOutTime",
+              "label": "Check-out time (HH:mm)",
+              "default": "11:00",
+              "kind": "text",
+              "row": "check_out_time"
+            }
+          ],
+          "admin": true,
+          "selected": false,
+          "confirm": true
+        }
+      ],
+      "admin": true,
+      "fixed": {},
+      "mode": "table",
+      "columns": [],
+      "paged": false,
+      "description": "Configure real hotel details and verified tax rates before billing. Times are informational; current booking eligibility remains date-based."
+    },
+    {
+      "key": "audit",
+      "label": "Activity reports",
+      "fields": [],
+      "actions": [
+        {
+          "key": "export-csv",
+          "label": "Export loaded report CSV",
+          "fields": [],
+          "admin": true,
+          "selected": false,
+          "confirm": false
+        }
+      ],
+      "admin": true,
+      "fixed": {},
+      "mode": "table",
+      "columns": [],
+      "paged": true,
+      "description": "Live activity records for supported operations; no fabricated events."
+    }
+  ]
+}

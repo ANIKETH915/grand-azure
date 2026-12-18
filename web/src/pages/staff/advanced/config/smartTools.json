@@ -1,0 +1,296 @@
+[
+  {
+    "key": "allocation",
+    "label": "Room recommendations",
+    "fields": [
+      {
+        "key": "from",
+        "label": "From date",
+        "default": "TODAY",
+        "kind": "date"
+      },
+      {
+        "key": "to",
+        "label": "To date",
+        "default": "NEXT_WEEK",
+        "kind": "date"
+      },
+      {
+        "key": "guests",
+        "label": "Guests",
+        "default": "2",
+        "kind": "text"
+      },
+      {
+        "key": "budget",
+        "label": "Nightly budget (INR)",
+        "default": "10000",
+        "kind": "text"
+      },
+      {
+        "key": "floor",
+        "label": "Preferred floor (-1 = any)",
+        "default": "-1",
+        "kind": "text"
+      },
+      {
+        "key": "type",
+        "label": "Preferred category",
+        "default": "ANY",
+        "kind": "text",
+        "choices": [
+          "ANY",
+          "STANDARD",
+          "DELUXE",
+          "SUITE",
+          "LUXURY_SUITE",
+          "PRESIDENTIAL_SUITE"
+        ]
+      }
+    ],
+    "actions": [
+      {
+        "key": "allocate",
+        "label": "Book selected room",
+        "fields": [
+          {
+            "key": "customerId",
+            "label": "Guest",
+            "default": "",
+            "kind": "guest"
+          }
+        ],
+        "admin": false,
+        "selected": true,
+        "confirm": true
+      }
+    ],
+    "admin": false,
+    "fixed": {},
+    "mode": "table",
+    "columns": [
+      "room_id",
+      "room_number",
+      "room_type",
+      "floor",
+      "capacity",
+      "price",
+      "stay_total",
+      "status",
+      "score"
+    ],
+    "paged": true,
+    "description": "Ranked by availability, capacity, budget, current readiness, floor and category. Price and availability are revalidated when you book."
+  },
+  {
+    "key": "pricing",
+    "label": "Price recommendations",
+    "fields": [
+      {
+        "key": "date",
+        "label": "Demand date",
+        "default": "TODAY",
+        "kind": "date"
+      }
+    ],
+    "actions": [
+      {
+        "key": "price-apply",
+        "label": "Approve room base rate",
+        "fields": [
+          {
+            "key": "roomId",
+            "label": "Room ID",
+            "default": "",
+            "kind": "text",
+            "row": "room_id"
+          },
+          {
+            "key": "expectedBase",
+            "label": "Current base (INR)",
+            "default": "",
+            "kind": "text",
+            "row": "price"
+          },
+          {
+            "key": "rate",
+            "label": "New base rate (INR)",
+            "default": "",
+            "kind": "text",
+            "row": "recommended"
+          }
+        ],
+        "admin": true,
+        "selected": true,
+        "confirm": true
+      }
+    ],
+    "admin": true,
+    "fixed": {},
+    "mode": "table",
+    "columns": [
+      "room_id",
+      "room_number",
+      "room_type",
+      "price",
+      "inventory",
+      "booked",
+      "occupancy_pct",
+      "adjustment_pct",
+      "recommended"
+    ],
+    "paged": true,
+    "description": "Scheduled demand, weekend and active seasonal rules. Approval changes the current room base rate for future bookings, not a date-specific rate or existing reservation."
+  },
+  {
+    "key": "rules",
+    "label": "Seasonal rules",
+    "fields": [],
+    "actions": [
+      {
+        "key": "rule-save",
+        "label": "Add rule",
+        "fields": [
+          {
+            "key": "type",
+            "label": "Category",
+            "default": "DELUXE",
+            "kind": "text",
+            "choices": [
+              "STANDARD",
+              "DELUXE",
+              "SUITE",
+              "LUXURY_SUITE",
+              "PRESIDENTIAL_SUITE"
+            ]
+          },
+          {
+            "key": "from",
+            "label": "From date",
+            "default": "TODAY",
+            "kind": "date"
+          },
+          {
+            "key": "to",
+            "label": "To date",
+            "default": "NEXT_WEEK",
+            "kind": "date"
+          },
+          {
+            "key": "min",
+            "label": "Minimum rate (INR)",
+            "default": "1000",
+            "kind": "text"
+          },
+          {
+            "key": "max",
+            "label": "Maximum rate (INR)",
+            "default": "10000",
+            "kind": "text"
+          },
+          {
+            "key": "adjustment",
+            "label": "Adjustment (%)",
+            "default": "10",
+            "kind": "text"
+          },
+          {
+            "key": "active",
+            "label": "Active",
+            "default": "true",
+            "kind": "text",
+            "choices": [
+              "true",
+              "false"
+            ]
+          }
+        ],
+        "admin": true,
+        "selected": false,
+        "confirm": false
+      },
+      {
+        "key": "rule-save",
+        "label": "Edit rule",
+        "fields": [
+          {
+            "key": "id",
+            "label": "Rule ID",
+            "default": "",
+            "kind": "text",
+            "row": "id"
+          },
+          {
+            "key": "type",
+            "label": "Category",
+            "default": "DELUXE",
+            "kind": "text",
+            "choices": [
+              "STANDARD",
+              "DELUXE",
+              "SUITE",
+              "LUXURY_SUITE",
+              "PRESIDENTIAL_SUITE"
+            ],
+            "row": "room_type"
+          },
+          {
+            "key": "from",
+            "label": "Start",
+            "default": "TODAY",
+            "kind": "date",
+            "row": "start_date"
+          },
+          {
+            "key": "to",
+            "label": "End",
+            "default": "NEXT_WEEK",
+            "kind": "date",
+            "row": "end_date"
+          },
+          {
+            "key": "min",
+            "label": "Minimum rate",
+            "default": "",
+            "kind": "text",
+            "row": "min_rate"
+          },
+          {
+            "key": "max",
+            "label": "Maximum rate",
+            "default": "",
+            "kind": "text",
+            "row": "max_rate"
+          },
+          {
+            "key": "adjustment",
+            "label": "Adjustment (%)",
+            "default": "",
+            "kind": "text",
+            "row": "adjustment"
+          },
+          {
+            "key": "active",
+            "label": "Active",
+            "default": "true",
+            "kind": "text",
+            "choices": [
+              "true",
+              "false"
+            ],
+            "row": "active"
+          }
+        ],
+        "admin": true,
+        "selected": true,
+        "confirm": false
+      }
+    ],
+    "admin": true,
+    "fixed": {},
+    "mode": "table",
+    "columns": [],
+    "paged": true,
+    "description": "Latest active matching category rule wins. Rate limits apply to recommendations; admin explicitly approves a base-rate change."
+  }
+]
