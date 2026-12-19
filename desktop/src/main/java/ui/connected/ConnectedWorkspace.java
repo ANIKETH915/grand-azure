@@ -1,5 +1,6 @@
 package ui.connected;
 
+import api.BackendHealth;
 import api.HotelApi;
 import com.google.gson.*;
 import javax.swing.*;
@@ -18,6 +19,10 @@ import static ui.connected.ConnectedValues.*;
 /** Separate, explicitly online staff workspace. Legacy Swing screens remain local-only. */
 public final class ConnectedWorkspace extends JFrame {
     final HotelApi api;
+
+    final BackendHealth health;
+
+    Consumer<BackendHealth.Snapshot> onHealthChange;
 
     final JPanel body = new JPanel(new BorderLayout());
 
@@ -113,7 +118,7 @@ public final class ConnectedWorkspace extends JFrame {
                 applyTheme(false);
                 new ConnectedWorkspace(apiUri).setVisible(true);
             } catch (IllegalArgumentException e) {
-                JOptionPane.showMessageDialog(null, e.getMessage(), "Grand Azure", JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(null, "Unable to start due to invalid configuration.", "Grand Azure", JOptionPane.ERROR_MESSAGE);
             }
         });
     }
@@ -121,6 +126,10 @@ public final class ConnectedWorkspace extends JFrame {
     private ConnectedWorkspace(java.net.URI apiUri) {
         super("Grand Azure — Hotel Operations");
         api = new HotelApi(apiUri);
+        health = new BackendHealth(api.healthUri());
+        health.addListener(snap -> SwingUtilities.invokeLater(() -> {
+            if (onHealthChange != null) onHealthChange.accept(snap);
+        }));
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
         setMinimumSize(new Dimension(940, 620));
         setSize(1320, 820);
@@ -161,6 +170,7 @@ public final class ConnectedWorkspace extends JFrame {
             theme.setText(dark ? "Light mode" : "Dark mode");
             styleNavigation();
             styleDemoIndicators();
+            if (onHealthChange != null) onHealthChange.accept(health.snapshot());
             revalidate();
             repaint();
         });
@@ -169,11 +179,14 @@ public final class ConnectedWorkspace extends JFrame {
         add(body, BorderLayout.CENTER);
         add(status, BorderLayout.SOUTH);
         accessView.loginView(null);
+        health.start();
         coreSync.start();
         addWindowListener(new java.awt.event.WindowAdapter() {
             @Override public void windowClosing(java.awt.event.WindowEvent e) {
                 coreSync.stop();
                 demoTimer.stop();
+                health.close();
+                api.cancelPendingRequests();
                 if (isDemo()) api.endDemoBestEffortOnShutdown();
                 dispose();
                 System.exit(0);
@@ -181,6 +194,8 @@ public final class ConnectedWorkspace extends JFrame {
             @Override public void windowClosed(java.awt.event.WindowEvent e) {
                 coreSync.stop();
                 demoTimer.stop();
+                health.close();
+                api.cancelPendingRequests();
             }
         });
     }
@@ -229,6 +244,10 @@ public final class ConnectedWorkspace extends JFrame {
         area.setWrapStyleWord(true);
         area.setOpaque(false);
         area.setBorder(null);
+    }
+
+    boolean isBackendReady() {
+        return health.snapshot().isReady();
     }
 
     boolean isDemo() {
@@ -758,12 +777,16 @@ public final class ConnectedWorkspace extends JFrame {
                             else accessView.loginView("Session expired or revoked. Sign in again.");
                         }
                         else {
+                            if (f.status() == 0 || f.status() == 502 || f.status() == 503 || f.status() == 504) {
+                                health.reportUnavailable(f.getMessage());
+                            }
                             status.setText(f.getMessage());
                             if (identity == null && onLoginFailure != null) onLoginFailure.accept(f.getMessage());
                             if (current.equals("Dashboard") && identity != null) dashboardView.dashboardFailure();
                         }
                     } else {
                         String msg = "Request failed. Check connection and refresh before retrying changes.";
+                        health.reportUnavailable(msg);
                         status.setText(msg);
                         if (identity == null && onLoginFailure != null) onLoginFailure.accept(msg);
                         if (current.equals("Dashboard") && identity != null) dashboardView.dashboardFailure();

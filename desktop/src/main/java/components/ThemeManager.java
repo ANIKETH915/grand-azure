@@ -17,9 +17,8 @@ public final class ThemeManager {
         try {
             boolean dark = "dark".equalsIgnoreCase(SETTINGS.getTheme());
             Theme.setDark(dark);
-        } catch (Exception e) {
+        } catch (Exception ignored) {
             Theme.setDark(false);
-            System.err.println("Theme init fallback: " + e.getMessage());
         }
     }
 
@@ -31,8 +30,8 @@ public final class ThemeManager {
         Theme.setDark(dark);
         try {
             SETTINGS.setTheme(dark ? "dark" : "light");
-        } catch (Exception e) {
-            System.err.println("Unable to persist theme: " + e.getMessage());
+        } catch (Exception ignored) {
+            // Theme change still applies for the current session.
         }
         for (Consumer<Boolean> listener : new ArrayList<>(LISTENERS)) {
             listener.accept(dark);

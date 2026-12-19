@@ -1,5 +1,10 @@
 import { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { ApiError, request } from "../services/apiClient.js";
+import { useBackendReadiness } from "./BackendReadinessContext.jsx";
+
+function isBackendUnavailableError(err) {
+  return err?.status === 0 || err?.status === 502 || err?.status === 503 || err?.status === 504;
+}
 
 const Session = createContext(null);
 const DEMO_STORAGE_KEY = "grandazure.demo.session";
@@ -58,6 +63,7 @@ function parseSampleMetadata(payload) {
 }
 
 export function SessionProvider({ children }) {
+  const { isReady: backendReady, isUnavailable: backendUnavailable, reportUnavailable } = useBackendReadiness();
   const [session, setSession] = useState(null);
   const [samples, setSamples] = useState(null);
   const [restoring, setRestoring] = useState(() => Boolean(readStoredDemoToken()));
@@ -66,6 +72,7 @@ export function SessionProvider({ children }) {
   const sessionRef = useRef(null);
   const epochRef = useRef(0);
   const demoLockRef = useRef(false);
+  const restoredAttemptedRef = useRef(false);
 
   const commitSession = useCallback((nextSession, nextSamples = null) => {
     sessionRef.current = nextSession;
@@ -116,18 +123,32 @@ export function SessionProvider({ children }) {
     return true;
   }, [commitSession]);
 
-  // Restore any existing demo token on mount and verify it against GET /api/v1/demo/me (never trust storage alone).
+  // Restore any existing demo token once the backend is ready and verify it against GET /api/v1/demo/me (never trust storage alone).
   useEffect(() => {
     const storedToken = readStoredDemoToken();
     if (!storedToken) {
       setRestoring(false);
       return;
     }
+    if (backendUnavailable) {
+      setRestoring(false);
+      return;
+    }
+    if (!backendReady || restoredAttemptedRef.current) {
+      return;
+    }
+    restoredAttemptedRef.current = true;
+    setRestoring(true);
     const controller = new AbortController();
     const epoch = ++epochRef.current;
     hydrateDemoToken(storedToken, epoch, controller.signal)
       .catch((err) => {
         if (controller.signal.aborted || epoch !== epochRef.current) return;
+        if (isBackendUnavailableError(err)) {
+          restoredAttemptedRef.current = false;
+          reportUnavailable(err.message);
+          return;
+        }
         clearDemoLocal("", {
           tone: "warn",
           text:
@@ -142,7 +163,7 @@ export function SessionProvider({ children }) {
     return () => {
       controller.abort();
     };
-  }, [hydrateDemoToken, clearDemoLocal]);
+  }, [backendReady, backendUnavailable, hydrateDemoToken, clearDemoLocal, reportUnavailable]);
 
   // Synchronize demo lifecycle across multiple browser tabs.
   useEffect(() => {
@@ -272,11 +293,19 @@ export function SessionProvider({ children }) {
   const login = useCallback(
     async (input) => {
       const { expectedRole, ...credentials } = input || {};
-      const data = await request("/auth/login", {
-        method: "POST",
-        mode: "private",
-        body: { ...credentials, accountType: "STAFF" },
-      });
+      let data;
+      try {
+        data = await request("/auth/login", {
+          method: "POST",
+          mode: "private",
+          body: { ...credentials, accountType: "STAFF" },
+        });
+      } catch (err) {
+        if (isBackendUnavailableError(err)) {
+          reportUnavailable(err.message);
+        }
+        throw err;
+      }
       if (
         typeof data.accessToken !== "string" ||
         data.tokenType !== "Bearer" ||
@@ -287,7 +316,8 @@ export function SessionProvider({ children }) {
         throw new Error("Unexpected sign-in response.");
       }
       if (expectedRole && data.account.role !== expectedRole) {
-        throw new Error(
+        throw new ApiError(
+          403,
           expectedRole === "ADMIN"
             ? "This sign-in page is for hotel administrators only. Use Staff Sign In for staff accounts."
             : "This sign-in page is for hotel staff accounts only. Use Admin Sign In for administrator accounts."
@@ -310,7 +340,7 @@ export function SessionProvider({ children }) {
       );
       return data.account;
     },
-    [commitSession]
+    [commitSession, reportUnavailable]
   );
 
   const startDemo = useCallback(
@@ -371,11 +401,16 @@ export function SessionProvider({ children }) {
           parseSampleMetadata(sampleData)
         );
         return identity;
+      } catch (err) {
+        if (isBackendUnavailableError(err)) {
+          reportUnavailable(err.message);
+        }
+        throw err;
       } finally {
         demoLockRef.current = false;
       }
     },
-    [commitSession]
+    [commitSession, reportUnavailable]
   );
 
   const logout = useCallback(() => {
@@ -410,6 +445,9 @@ export function SessionProvider({ children }) {
         }
         return result;
       } catch (e) {
+        if (isBackendUnavailableError(e) && callEpoch === epochRef.current && e?.message !== "Session changed.") {
+          reportUnavailable(e.message);
+        }
         if (e?.status === 401 && callEpoch === epochRef.current) {
           if (current.mode === "demo") {
             endDemo({ expired: true });
@@ -421,7 +459,7 @@ export function SessionProvider({ children }) {
         throw e;
       }
     },
-    [endDemo, commitSession]
+    [endDemo, commitSession, reportUnavailable]
   );
 
   const isSample = useCallback(

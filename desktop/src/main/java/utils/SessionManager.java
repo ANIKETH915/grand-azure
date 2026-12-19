@@ -117,8 +117,8 @@ public final class SessionManager {
             Path tokenFile = rememberFile();
             Files.writeString(tokenFile, TOKEN_PREFIX + Base64.getEncoder().encodeToString(payload), StandardCharsets.UTF_8);
             restrictToOwner(tokenFile);
-        } catch (Exception e) {
-            System.err.println("Unable to save remember token: " + e.getMessage());
+        } catch (Exception ignored) {
+            // Skip persisting remember-me token if local storage is unavailable.
         }
     }
 

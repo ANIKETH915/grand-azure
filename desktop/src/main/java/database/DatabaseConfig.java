@@ -13,8 +13,6 @@ public final class DatabaseConfig {
         try (InputStream in = DatabaseConfig.class.getResourceAsStream("/application.properties")) {
             if (in != null) {
                 PROPS.load(in);
-            } else {
-                System.err.println("application.properties not found — using defaults");
             }
         } catch (IOException e) {
             throw new ExceptionInInitializerError(e);

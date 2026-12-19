@@ -3,8 +3,11 @@ import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, ArrowRight, ShieldCheck, UserCheck, Sparkles } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { useSession } from "../../context/SessionContext.jsx";
+import { useBackendReadiness } from "../../context/BackendReadinessContext.jsx";
+import { BackendStatusIndicator } from "../../components/ui/BackendStatusIndicator.jsx";
 import { ThemeButton } from "../../components/ui/ThemeToggle.jsx";
 import { Password } from "../../components/ui/PasswordField.jsx";
+import { safeErrorMessage } from "../../services/apiClient.js";
 
 const PORTAL_CONFIG = {
   admin: {
@@ -68,6 +71,7 @@ const PORTAL_CONFIG = {
 
 export function PortalLogin({ mode = "general" }) {
   const config = PORTAL_CONFIG[mode] || PORTAL_CONFIG.general;
+  const { isReady: backendReady } = useBackendReadiness();
   const {
     login,
     startDemo,
@@ -94,7 +98,7 @@ export function PortalLogin({ mode = "general" }) {
 
   async function submit(e) {
     e.preventDefault();
-    if (lock.current) return;
+    if (lock.current || !backendReady) return;
     lock.current = true;
     setBusy(true);
     setError("");
@@ -109,7 +113,7 @@ export function PortalLogin({ mode = "general" }) {
       setPassword("");
       nav("/staff", { replace: true });
     } catch (err) {
-      setError(err.message);
+      setError(safeErrorMessage(err, "Unable to sign in. Please check your credentials and try again."));
     } finally {
       lock.current = false;
       setBusy(false);
@@ -117,7 +121,7 @@ export function PortalLogin({ mode = "general" }) {
   }
 
   async function launchDemo(role) {
-    if (lock.current) return;
+    if (lock.current || !backendReady) return;
     lock.current = true;
     setDemoBusyRole(role);
     setBusy(true);
@@ -130,7 +134,7 @@ export function PortalLogin({ mode = "general" }) {
         nav("/staff", { replace: true });
       }
     } catch (err) {
-      setError(err.message || "Could not start a demo session right now.");
+      setError(safeErrorMessage(err, "Could not start a demo session right now. Please try again."));
     } finally {
       lock.current = false;
       setDemoBusyRole("");
@@ -183,6 +187,10 @@ export function PortalLogin({ mode = "general" }) {
           </p>
           <h1>{config.heading}</h1>
           <p>{config.description}</p>
+
+          <div style={{ marginTop: "14px", display: "flex", justifyContent: "center" }}>
+            <BackendStatusIndicator />
+          </div>
 
           {demoNotice?.text && (
             <div className={`gx-demo-status gx-demo-status-${demoNotice.tone || "info"}`} role="status">
@@ -263,7 +271,7 @@ export function PortalLogin({ mode = "general" }) {
                   </p>
                 )}
 
-                <button className={config.buttonClass} disabled={busy}>
+                <button className={config.buttonClass} disabled={busy || !backendReady}>
                   {busy && !demoBusyRole ? "Signing in…" : config.submitLabel}
                   <ArrowRight size={17} aria-hidden="true" />
                 </button>
@@ -283,7 +291,7 @@ export function PortalLogin({ mode = "general" }) {
                   <button
                     type="button"
                     className="gx-btn gx-navy"
-                    disabled={busy}
+                    disabled={busy || !backendReady}
                     onClick={() => launchDemo("ADMIN")}
                   >
                     {demoBusyRole === "ADMIN" ? "Starting Admin Demo…" : "Try Admin Demo"}
@@ -291,7 +299,7 @@ export function PortalLogin({ mode = "general" }) {
                   <button
                     type="button"
                     className="gx-btn gx-gold"
-                    disabled={busy}
+                    disabled={busy || !backendReady}
                     onClick={() => launchDemo("STAFF")}
                   >
                     {demoBusyRole === "STAFF" ? "Starting Staff Demo…" : "Try Staff Demo"}

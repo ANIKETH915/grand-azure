@@ -15,13 +15,13 @@ import javax.swing.UIManager;
 
 public class Main {
     public static void main(String[] args) {
-        // Explicit connected mode: never initialize or fall back to local SQLite.
-        if (args.length > 0) {
-            if (args.length == 1 && "--connected".equals(args[0])) {
-                ui.connected.ConnectedWorkspace.launch();
-            } else {
-                System.err.println("Usage: java -jar grand-azure-desktop.jar [--connected]");
-            }
+        // Connected mode is the default; never initialize or fall back to local SQLite in connected mode.
+        if (args.length == 0 || (args.length == 1 && "--connected".equals(args[0]))) {
+            ui.connected.ConnectedWorkspace.launch();
+            return;
+        }
+        if (!(args.length == 1 && "--standalone".equals(args[0]))) {
+            System.err.println("Usage: java -jar GrandAzure.jar [--connected | --standalone]");
             return;
         }
         SwingUtilities.invokeLater(() -> {
@@ -61,13 +61,13 @@ public class Main {
                         } catch (Exception e) {
                             splash.dispose();
                             ConfirmDialog.alert(null, "Startup Failed",
-                                    e.getCause() == null ? e.getMessage() : e.getCause().getMessage());
+                                    "Unable to start the application. Please try again.");
                         }
                     }
                 }.execute();
             } catch (Exception e) {
                 ConfirmDialog.alert(null, "Startup Failed",
-                        e.getMessage() == null ? "Unable to start application." : e.getMessage());
+                        "Unable to start the application. Please try again.");
             }
         });
     }

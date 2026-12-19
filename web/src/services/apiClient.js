@@ -6,12 +6,12 @@ export function resolveApiBase(configured = import.meta.env?.VITE_API_BASE_URL) 
   try {
     url = new URL(raw);
   } catch {
-    throw new Error('Invalid VITE_API_BASE_URL configuration.');
+    throw new Error('Service configuration is invalid.');
   }
   const host = url.hostname.toLowerCase();
   const isLoopback = host === '127.0.0.1' || host === 'localhost' || host === '[::1]' || host === '::1';
   if (url.protocol !== 'https:' && !(isLoopback && url.protocol === 'http:')) {
-    throw new Error('Remote API URL must use HTTPS.');
+    throw new Error('A secure HTTPS connection is required.');
   }
   const basePath = url.pathname.replace(/\/+$/, '');
   const apiPath = basePath.endsWith('/api/v1') ? basePath : basePath + '/api/v1';
@@ -25,6 +25,40 @@ export class ApiError extends Error {
     super(message);
     this.status = status;
   }
+}
+
+export function safeErrorMessage(error, fallback = 'Something went wrong. Please try again.') {
+  if (error instanceof ApiError && error.message) {
+    return error.message;
+  }
+  return fallback;
+}
+
+export function messageForHttpStatus(status, mode = 'private', resolvedPath = '') {
+  if (resolvedPath === '/demo/session') {
+    if (status === 404) {
+      return 'Live demo mode is currently unavailable.';
+    }
+    if (status === 429) {
+      return 'Demo session limit reached. Please wait a moment and try again.';
+    }
+  }
+  return {
+    400: 'Please check the details and dates you entered, then try again.',
+    401: mode === 'demo'
+      ? 'Your demo session has expired or is no longer active.'
+      : 'Your sign-in session has expired or the credentials are incorrect.',
+    403: 'You do not have permission to perform this action.',
+    404: 'The requested record could not be found.',
+    409: mode === 'demo'
+      ? 'This update conflicts with an existing booking, room status, billing rule, or demo limit.'
+      : 'This update conflicts with an existing booking, room status, or billing rule.',
+    429: 'Too many requests. Please wait a moment and try again.',
+    500: 'Something went wrong. Please try again later.',
+    502: 'The service is temporarily unavailable. Please try again.',
+    503: 'The service is temporarily unavailable. Please try again.',
+    504: 'This is taking longer than expected. Please try again.',
+  }[status] || 'Something went wrong. Please try again.';
 }
 
 const DEMO_DIRECT_PATHS = new Set([
@@ -93,38 +127,19 @@ export async function request(path, {
       redirect: 'error'
     });
     if (!response.ok) {
-      if (resolvedPath === '/demo/session') {
-        if (response.status === 404) {
-          throw new ApiError(404, 'Live demo mode is currently disabled on this server.');
-        }
-        if (response.status === 429) {
-          throw new ApiError(429, 'Demo workspace limit or creation rate limit reached (up to 2 active workspaces per visitor, 3 starts per minute). Please wait a moment and try again.');
-        }
-      }
-      throw new ApiError(response.status, {
-        400: 'Please check the details and dates you entered, then try again.',
-        401: mode === 'demo'
-          ? 'Your demo session has expired or is no longer active.'
-          : 'Your sign-in session has expired or the credentials are incorrect.',
-        403: 'Your account does not have permission for this action.',
-        404: 'The requested record could not be found.',
-        409: mode === 'demo'
-          ? 'This update conflicts with an existing booking, room status, billing rule, or demo workspace limit.'
-          : 'This update conflicts with an existing booking, room status, or billing rule.',
-        429: 'Too many requests were sent. Please wait a moment and try again.'
-      }[response.status] || 'The hotel system could not complete this request.');
+      throw new ApiError(response.status, messageForHttpStatus(response.status, mode, resolvedPath));
     }
     if (response.status === 204 || response.headers.get('content-length') === '0') {
       return null;
     }
     if (!response.headers.get('content-type')?.includes('application/json')) {
-      throw new ApiError(0, 'Hotel system returned an unexpected response. Please check that the server is running.');
+      throw new ApiError(0, 'Received an unexpected response. Please try again.');
     }
     return await response.json();
   } catch (e) {
     if (e instanceof ApiError) throw e;
     if (signal?.aborted) throw e;
-    throw new ApiError(0, 'Could not reach the hotel system. If you just submitted a change, refresh the page before trying again.');
+    throw new ApiError(0, 'Unable to connect right now. If you just submitted a change, refresh the page before trying again.');
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener('abort', abort);

@@ -1,5 +1,6 @@
 package ui.connected;
 
+import api.BackendHealth;
 import api.HotelApi;
 import javax.swing.*;
 import java.awt.*;
@@ -34,7 +35,7 @@ final class StaffAccessView {
         workspace.accountLabel.setToolTipText(null);
         workspace.title.setText("Grand Azure | Staff access");
         boolean hasNotice = notice != null && !notice.isBlank();
-        workspace.status.setText(hasNotice ? notice : "Sign in to the central backend. No local database fallback.");
+        workspace.status.setText(hasNotice ? notice : "Sign in to continue.");
 
         JTextField username = new JTextField(24);
         JPasswordField password = new JPasswordField(24);
@@ -82,6 +83,23 @@ final class StaffAccessView {
             form.add(c);
             form.add(Box.createVerticalStrut(6));
         }
+
+        JPanel healthBar = new JPanel(new BorderLayout(8, 0));
+        surface(healthBar, 8);
+        healthBar.setAlignmentX(Component.LEFT_ALIGNMENT);
+        healthBar.setMaximumSize(new Dimension(400, 48));
+        JLabel healthLabel = safeLabel("Connecting...");
+        healthLabel.setFont(healthLabel.getFont().deriveFont(Font.BOLD, 12.5f));
+        JButton retryHealth = new JButton("Retry");
+        retryHealth.setVisible(false);
+        retryHealth.setFocusable(true);
+        retryHealth.getAccessibleContext().setAccessibleName("Retry connection");
+        retryHealth.addActionListener(e -> workspace.health.retry());
+        healthBar.add(healthLabel, BorderLayout.CENTER);
+        healthBar.add(retryHealth, BorderLayout.EAST);
+        form.add(healthBar);
+        form.add(Box.createVerticalStrut(8));
+
         form.add(noticePanel);
         if (hasNotice) form.add(Box.createVerticalStrut(10));
         else form.add(Box.createVerticalStrut(12));
@@ -164,14 +182,46 @@ final class StaffAccessView {
             tryAdminDemo.setEnabled(false);
             tryStaffDemo.setEnabled(false);
         };
-        Runnable unlockInputs = () -> {
-            signIn.setEnabled(true);
-            tryAdminDemo.setEnabled(true);
-            tryStaffDemo.setEnabled(true);
+        Runnable syncAuthButtons = () -> {
+            boolean enabled = !workspace.busy && workspace.isBackendReady();
+            signIn.setEnabled(enabled);
+            tryAdminDemo.setEnabled(enabled);
+            tryStaffDemo.setEnabled(enabled);
         };
+        java.util.function.Consumer<BackendHealth.Snapshot> applyHealth = snap -> {
+            switch (snap.state()) {
+                case CHECKING -> {
+                    healthLabel.setText("Connecting...");
+                    healthLabel.setForeground(tone("muted"));
+                    retryHealth.setVisible(false);
+                }
+                case WAKING -> {
+                    healthLabel.setText("Getting things ready. Please wait.");
+                    healthLabel.setForeground(tone("warning"));
+                    retryHealth.setVisible(false);
+                }
+                case READY -> {
+                    healthLabel.setText("Ready to use.");
+                    healthLabel.setForeground(tone("success"));
+                    retryHealth.setVisible(false);
+                }
+                case UNAVAILABLE -> {
+                    healthLabel.setText(snap.timedOut()
+                            ? "This is taking longer than expected."
+                            : "The service is temporarily unavailable. Please try again.");
+                    healthLabel.setForeground(tone("danger"));
+                    retryHealth.setVisible(true);
+                }
+            }
+            syncAuthButtons.run();
+            healthBar.revalidate();
+            healthBar.repaint();
+        };
+        workspace.onHealthChange = applyHealth;
+        applyHealth.accept(workspace.health.snapshot());
 
         signIn.addActionListener(e -> {
-            if (workspace.busy) return;
+            if (workspace.busy || !workspace.isBackendReady()) return;
             String user = username.getText().strip();
             char[] secret = password.getPassword();
             password.setText("");
@@ -184,11 +234,11 @@ final class StaffAccessView {
             }
             noticePanel.setVisible(false);
             lockInputs.run();
-            workspace.work(() -> workspace.api.login(user, secret), workspace::beginPrivateWorkspace, false, unlockInputs);
+            workspace.work(() -> workspace.api.login(user, secret), workspace::beginPrivateWorkspace, false, syncAuthButtons);
         });
 
         java.util.function.Consumer<String> startDemoRole = role -> {
-            if (workspace.busy) return;
+            if (workspace.busy || !workspace.isBackendReady()) return;
             password.setText("");
             noticePanel.setVisible(false);
             lockInputs.run();
@@ -200,7 +250,7 @@ final class StaffAccessView {
             }, bundle -> {
                 workspace.status.setText(label + " demo workspace started.");
                 workspace.beginDemoWorkspace(bundle.identity(), bundle.samples());
-            }, false, unlockInputs);
+            }, false, syncAuthButtons);
         };
 
         tryAdminDemo.addActionListener(e -> startDemoRole.accept("ADMIN"));

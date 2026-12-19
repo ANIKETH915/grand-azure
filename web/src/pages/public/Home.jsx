@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { motion, useReducedMotion } from "motion/react";
 import { ArrowRight } from "lucide-react";
+import { BackendStatusIndicator } from "../../components/ui/BackendStatusIndicator.jsx";
 import "./home.css";
 
 function EditorialPhoto({ name, alt, priority = false, className = "" }) {
@@ -65,6 +66,9 @@ export default function Home() {
             <p className="ga-lp-hero-meta">
               Access is restricted to authorized administrators and hotel staff.
             </p>
+            <div style={{ marginTop: "12px" }}>
+              <BackendStatusIndicator compact />
+            </div>
           </motion.div>
 
           <EditorialPhoto

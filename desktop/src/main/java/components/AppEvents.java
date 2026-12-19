@@ -45,8 +45,8 @@ public final class AppEvents {
         for (Consumer<Domain> listener : copy) {
             try {
                 listener.accept(domain);
-            } catch (Exception e) {
-                System.err.println("AppEvents listener error: " + e.getMessage());
+            } catch (Exception ignored) {
+                // Keep UI event dispatch resilient if a listener fails.
             }
         }
     }

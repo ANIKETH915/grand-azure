@@ -16,6 +16,7 @@ import java.util.regex.Pattern;
 
 /** Connected API client. Requires HTTPS for remote servers; permits HTTP only on loopback for local development. */
 public final class HotelApi {
+    public static final String PRODUCTION_API_URL = "https://grand-azure-54sl.onrender.com/api/v1/";
     public static final String DEFAULT_SAMPLE_LABEL = "Sample record \u2014 added for viewing purposes.";
     private static final Gson JSON = new Gson();
     private static final Set<String> ROLES = Set.of("ADMIN", "STAFF");
@@ -108,9 +109,21 @@ public final class HotelApi {
         String configured = System.getProperty("grandazure.api.url");
         if (configured == null || configured.isBlank()) configured = System.getenv("GRANDAZURE_API_URL");
         if (configured != null && !configured.isBlank()) return validateBaseUri(URI.create(configured.strip()));
-        int port = Integer.parseInt(System.getProperty("grandazure.backend.port", "8080"));
-        if (port < 1 || port > 65535) throw new IllegalArgumentException("Invalid grandazure.backend.port (1-65535).");
-        return validateBaseUri(URI.create("http://127.0.0.1:" + port + "/api/v1/"));
+        String portProperty = System.getProperty("grandazure.backend.port");
+        if (portProperty != null && !portProperty.isBlank()) {
+            int port = Integer.parseInt(portProperty.strip());
+            if (port < 1 || port > 65535) throw new IllegalArgumentException("Invalid grandazure.backend.port (1-65535).");
+            return validateBaseUri(URI.create("http://127.0.0.1:" + port + "/api/v1/"));
+        }
+        return validateBaseUri(URI.create(PRODUCTION_API_URL));
+    }
+    public URI baseUri() { return base; }
+    public URI healthUri() {
+        try {
+            return new URI(base.getScheme(), null, base.getHost(), base.getPort(), "/actuator/health", null, null);
+        } catch (java.net.URISyntaxException ex) {
+            throw new IllegalArgumentException("Cannot derive health URI from backend URI.", ex);
+        }
     }
     public static URI validateBaseUri(URI uri) {
         if (uri == null || !uri.isAbsolute()) throw new IllegalArgumentException("Backend URI must be absolute.");
@@ -338,11 +351,11 @@ public final class HotelApi {
                 return new EndDemoResult(true, false, "Demo session ended and temporary workspace deleted.");
             }
             if (code == 401 || code == 404) {
-                return new EndDemoResult(false, true, "Demo session was already expired or closed on the server. Local session cleared.");
+                return new EndDemoResult(false, true, "Demo session was already expired or closed. Local session cleared.");
             }
-            return new EndDemoResult(false, false, "Server did not confirm workspace deletion (HTTP " + code + "). Local demo session ended.");
+            return new EndDemoResult(false, false, "Could not confirm temporary workspace cleanup. Local demo session ended.");
         } catch (RuntimeException ex) {
-            return new EndDemoResult(false, false, "Could not reach server to delete demo workspace. Local demo session ended.");
+            return new EndDemoResult(false, false, "Unable to connect to clean up the demo workspace. Local demo session ended.");
         }
     }
 
@@ -520,12 +533,15 @@ public final class HotelApi {
             throw new ApiFailure(status, switch (status) {
                 case 400 -> "Invalid input. Check the entered values.";
                 case 403 -> "Access denied for this account.";
-                case 404 -> "Record or endpoint not found.";
+                case 404 -> "The requested record could not be found.";
                 case 409 -> activeMode == SessionMode.DEMO
-                        ? "Conflict: workspace limit reached, dates unavailable, or record changed. Refresh and review."
-                        : "Conflict: record changed, unavailable or duplicate. Refresh and review.";
+                        ? "Conflict: demo limit reached, dates unavailable, or record changed. Refresh and review."
+                        : "Conflict: record changed, unavailable, or duplicate. Refresh and review.";
                 case 429 -> "Too many requests. Try again later.";
-                default -> "Backend request failed (HTTP " + status + "). Refresh before retrying a change.";
+                case 500 -> "Something went wrong. Please try again later.";
+                case 502, 503 -> "The service is temporarily unavailable. Please try again.";
+                case 504 -> "This is taking longer than expected. Please try again.";
+                default -> "Something went wrong. Refresh before retrying a change.";
             });
         }
         byte[] bytes = response.body();

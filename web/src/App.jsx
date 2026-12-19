@@ -2,13 +2,14 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import PublicLayout from "./layouts/PublicLayout.jsx";
 import Home from "./pages/public/Home.jsx";
 import NotFound from "./pages/public/NotFound.jsx";
+import { BackendReadinessProvider } from "./context/BackendReadinessContext.jsx";
 import { SessionProvider } from "./context/SessionContext.jsx";
 import Auth, { AdminLoginPage, StaffLoginPage } from "./pages/auth/StaffLoginPage.jsx";
 import StaffWorkspace from "./layouts/StaffShell.jsx";
 import "./styles/auth.css";
 import "./styles/staff.css";
 export default function App() {
-  return <SessionProvider><Routes>
+  return <BackendReadinessProvider><SessionProvider><Routes>
 <Route path="admin/login" element={<AdminLoginPage />} />
 <Route path="staff/login" element={<StaffLoginPage />} />
 <Route path="login" element={<Auth />} />
@@ -32,5 +33,5 @@ export default function App() {
   to="/"
   replace />} />)}
 <Route path="*" element={<NotFound />} /></Route>
-</Routes></SessionProvider>;
+</Routes></SessionProvider></BackendReadinessProvider>;
 }

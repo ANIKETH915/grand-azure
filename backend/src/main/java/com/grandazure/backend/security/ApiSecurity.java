@@ -68,6 +68,13 @@ public class ApiSecurity {
         cfg.setMaxAge(3600L);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/api/v1/**", cfg);
+        CorsConfiguration healthCfg = new CorsConfiguration();
+        healthCfg.setAllowedOrigins(cfg.getAllowedOrigins());
+        healthCfg.setAllowedMethods(List.of("GET", "OPTIONS"));
+        healthCfg.setAllowedHeaders(List.of("Accept"));
+        healthCfg.setAllowCredentials(false);
+        healthCfg.setMaxAge(3600L);
+        source.registerCorsConfiguration("/actuator/health", healthCfg);
         return source;
     }
 
