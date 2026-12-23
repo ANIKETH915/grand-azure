@@ -1,40 +1,43 @@
-import AdvancedWorkspace from "../pages/staff/advanced/AdvancedModuleHost.jsx";
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Navigate, Route, Routes, useNavigate, useLocation } from "react-router-dom";
 import {
-  LayoutDashboard,
-  UsersRound,
-  BedDouble,
-  LogOut,
-  Menu,
-  DoorOpen,
-  Receipt,
-  BarChart3,
-  UserCog,
-  History,
-  KeyRound,
-  Calendar,
-  ExternalLink,
-  Clock,
-  Info,
   AlertTriangle,
-  ShieldAlert,
+  BarChart3,
+  BedDouble,
+  CalendarDays,
+  Building,
+  ConciergeBell,
+  History,
+  Info,
+  Menu,
+  Receipt,
+  Tags,
+  UserCog,
+  UsersRound,
   X,
 } from "lucide-react";
-import { StaffAccounts } from "../pages/staff/StaffAccountsPage.jsx";
-import { StaffAudit } from "../pages/staff/AuditHistoryPage.jsx";
+import { StaffDirectory } from "../components/admin/StaffDirectory.jsx";
+import { ActivityLog } from "../components/admin/ActivityLog.jsx";
 import { ChangePassword } from "../pages/staff/ChangePasswordPage.jsx";
-import { DEMO_WORKSPACE_NOTICE, useSession } from "../context/SessionContext.jsx";
-import { ThemeButton } from "../components/ui/ThemeToggle.jsx";
-import { label } from "../services/apiClient.js";
-import { hotelToday } from "../utils/stay.js";
+import { useSession } from "../context/SessionContext.jsx";
 import { reception, inventory, allowed } from "../components/staff/workspaceConstants.js";
-import { formatDate } from "../utils/displayDate.js";
-import { Overview } from "../pages/staff/OverviewPage.jsx";
+import { TodayPage } from "../pages/staff/TodayPage.jsx";
+import { WorkspaceSidebar } from "../components/workspace/WorkspaceSidebar.jsx";
+import { WorkspaceHeader } from "../components/workspace/WorkspaceHeader.jsx";
 import { FrontDesk } from "../pages/staff/FrontDeskPage.jsx";
-import { Guests } from "../pages/staff/GuestsPage.jsx";
-import { Rooms } from "../pages/staff/RoomsPage.jsx";
-import { BillingWorkspace } from "../pages/staff/BillingPage.jsx";
+import { GuestWorkspace } from "../components/guests/GuestWorkspace.jsx";
+import { RoomsWorkspace } from "../components/rooms/RoomsWorkspace.jsx";
+import { BillingDesk } from "../components/billing/BillingDesk.jsx";
+import { ReportsWorkspace } from "../components/admin/ReportsWorkspace.jsx";
+import { PricesWorkspace } from "../components/admin/PricesWorkspace.jsx";
+import { HotelDetails } from "../components/admin/HotelDetails.jsx";
+import "../styles/staff.css";
+import "../styles/workspace.css";
+import "../styles/frontdesk.css";
+import "../styles/guests.css";
+import "../styles/rooms.css";
+import "../styles/billing.css";
+import "../styles/admin.css";
 
 function initials(name) {
   const parts = String(name || "GA").trim().split(/\s+/);
@@ -46,25 +49,47 @@ function formatRemaining(seconds) {
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
   const sec = s % 60;
-  return [h, m, sec].map((v) => String(v).padStart(2, "0")).join(":");
+  return [h, String(m).padStart(2, "0"), String(sec).padStart(2, "0")].join(":");
+}
+
+const NAV_KEY = "ga-workspace-nav";
+
+/** The saved choice if there is one; otherwise the menu starts as icons on narrower screens. */
+function startsCollapsed() {
+  try {
+    const saved = localStorage.getItem(NAV_KEY);
+    if (saved) return saved === "icons";
+  } catch {
+    // Storage is blocked; fall through to the default.
+  }
+  return window.innerWidth < 1200;
+}
+
+/** The trail shown in the header, from the page's own address. */
+function crumbsFor(items, { pathname, search }) {
+  const at = {
+    "/staff/reservations": ["/staff/front-desk", "Reservations"],
+    "/staff/new-reservation": ["/staff/front-desk", "New booking"],
+    "/staff/operations": ["/staff/rooms", "Housekeeping"],
+    "/staff/password": [null, "Change password"],
+  }[pathname] || [pathname, new URLSearchParams(search).get("new") === "1" ? "New booking" : ""];
+  const page = items.find((i) => i.to === at[0]);
+  return [
+    { title: "Grand Azure", to: page?.to === "/staff" ? undefined : "/staff" },
+    ...(page ? [{ title: page.title, to: at[1] ? page.to : undefined }] : []),
+    ...(at[1] ? [{ title: at[1] }] : []),
+  ];
 }
 
 function DemoRestrictedPage({ title, detail }) {
   return (
-    <section className="pms-panel" style={{ display: "grid", gap: "12px", maxWidth: "62ch" }}>
-      <div className="pms-banner error" style={{ margin: 0 }}>
-        <ShieldAlert size={18} aria-hidden="true" />
-        <strong>{title}</strong>
-      </div>
-      <p className="pms-note" style={{ margin: 0 }}>
-        {detail}
-      </p>
-      <div>
-        <Link className="gx-btn gx-outline" to="/staff">
-          Return to Dashboard
-        </Link>
-      </div>
-    </section>
+    <div className="pms-restricted">
+      <h1>{title}</h1>
+      <p>{detail}</p>
+      <Link className="gx-btn gx-outline" to="/staff">
+        Back to Today
+      </Link>
+    </div>
   );
 }
 
@@ -72,7 +97,7 @@ function StaffWorkspaceShell() {
   const { account, isDemo, expiresAt, logout, endDemo } = useSession();
   const nav = useNavigate();
   const location = useLocation();
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(startsCollapsed);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [endingDemo, setEndingDemo] = useState(false);
   const mobileToggleRef = useRef(null);
@@ -136,7 +161,11 @@ function StaffWorkspaceShell() {
     };
   }, [isDemo, expiresAt]);
 
-  if (!isDemo && account.mustChangePassword) return <ChangePassword required />;
+  if (!isDemo && account.mustChangePassword) return (
+    <div className="ws ws-alone">
+      <ChangePassword required />
+    </div>
+  );
 
   const canReceive = allowed(reception, account);
   const canInventory = allowed(inventory, account);
@@ -144,44 +173,57 @@ function StaffWorkspaceShell() {
 
   const sections = [
     {
-      heading: "Operations",
       items: [
-        { to: "/staff", title: "Dashboard", icon: LayoutDashboard, end: true },
+        { to: "/staff", title: "Today", icon: CalendarDays, end: true, tab: true },
         ...(canReceive
           ? [
-              { to: "/staff/front-desk", title: "Front Desk", icon: DoorOpen },
+              { to: "/staff/front-desk", title: "Front desk", icon: ConciergeBell, tab: true },
               { to: "/staff/guests", title: "Guests", icon: UsersRound },
             ]
           : []),
-        ...(canInventory ? [{ to: "/staff/rooms", title: "Rooms & Operations", icon: BedDouble }] : []),
-        { to: "/staff/billing", title: "Billing & Payments", icon: Receipt },
+        ...(canInventory ? [{ to: "/staff/rooms", title: "Rooms", icon: BedDouble, tab: true }] : []),
+        { to: "/staff/billing", title: "Billing", icon: Receipt, tab: true },
       ],
     },
     ...(isAdmin
       ? [
           {
-            heading: "Administration",
+            heading: "Manage",
             items: [
-              ...(!isDemo ? [{ to: "/staff/employees", title: "Staff Management", icon: UserCog }] : []),
-              { to: "/staff/reports", title: "Reports & Settings", icon: BarChart3 },
-              { to: "/staff/audit", title: "Audit History", icon: History },
+              { to: "/staff/reports", title: "Reports", icon: BarChart3 },
+              { to: "/staff/prices", title: "Room prices", icon: Tags },
+              { to: "/staff/settings", title: "Hotel details", icon: Building },
+              { to: "/staff/employees", title: "Staff accounts", icon: UserCog },
+              { to: "/staff/audit", title: "Activity log", icon: History },
             ],
           },
         ]
       : []),
   ];
+  const tabs = sections.flatMap((s) => s.items).filter((i) => i.tab);
+  const booking =
+    location.pathname === "/staff/new-reservation" || new URLSearchParams(location.search).get("new") === "1";
 
-  const allLinks = sections.flatMap((s) => s.items);
-  const current =
-    location.pathname === "/staff/password"
-      ? isDemo
-        ? "Demo Mode"
-        : "My Account & Security"
-      : location.pathname === "/staff/reservations" || location.pathname === "/staff/new-reservation"
-        ? "Front Desk"
-        : location.pathname === "/staff/operations"
-          ? "Rooms & Operations"
-          : allLinks.find((l) => l.to === location.pathname)?.title || "Hotel Operations";
+  function search(e) {
+    e.preventDefault();
+    const input = e.currentTarget.elements.q;
+    const q = input.value.trim();
+    if (!q) return;
+    // Kept out of the address bar: this is usually a guest's name.
+    nav("/staff/front-desk", { state: { q } });
+    input.value = "";
+    input.blur();
+  }
+
+  function toggleNav() {
+    const next = !collapsed;
+    setCollapsed(next);
+    try {
+      localStorage.setItem(NAV_KEY, next ? "icons" : "full");
+    } catch {
+      // The choice then lasts until the page is reloaded.
+    }
+  }
 
   async function handleSignOut() {
     const portalTarget = isAdmin ? "/admin/login" : "/staff/login";
@@ -203,7 +245,7 @@ function StaffWorkspaceShell() {
   return (
     <div
       className={
-        "pms-shell" +
+        "pms-shell ws" +
         (collapsed ? " pms-collapsed" : "") +
         (mobileOpen ? " pms-mobile-open" : "")
       }
@@ -213,163 +255,37 @@ function StaffWorkspaceShell() {
         Skip to workspace
       </a>
 
-      {mobileOpen && (
-        <div
-          className="pms-nav-backdrop"
-          aria-hidden="true"
-          onClick={() => setMobileOpen(false)}
-        />
-      )}
+      {mobileOpen && <div className="pms-nav-backdrop" aria-hidden="true" onClick={() => setMobileOpen(false)} />}
 
-      <aside className="pms-nav" id="pms-navigation">
-        <Link className="brand pms-brand" to="/staff">
-          <img src="/brand.svg" width="34" height="34" alt="" />
-          <span>
-            GRAND AZURE
-            <small>HOTEL MANAGEMENT SYSTEM</small>
-          </span>
-        </Link>
-
-        <nav className="pms-nav-groups" aria-label="Main workspace navigation">
-          {sections.map((sec) => (
-            <div className="pms-nav-group" key={sec.heading}>
-              <div className="pms-nav-caption">{sec.heading}</div>
-              {sec.items.map(({ to, title, icon: Icon, end }) => (
-                <NavLink key={to} end={Boolean(end)} to={to} title={title} aria-label={title}>
-                  <Icon size={18} aria-hidden="true" />
-                  <span>{title}</span>
-                </NavLink>
-              ))}
-            </div>
-          ))}
-        </nav>
-
-        <div className="pms-sidebar-footer">
-          <div className="pms-sidebar-account">
-            <span className="pms-avatar" aria-hidden="true">
-              {initials(account.fullName).toUpperCase()}
-            </span>
-            <div style={{ minWidth: 0 }}>
-              <strong>{account.fullName}</strong>
-              <small>{isDemo ? `Demo · ${label(account.role)}` : label(account.role)}</small>
-            </div>
-          </div>
-          <div className="pms-sidebar-footer-links">
-            {!isDemo && (
-              <Link to="/staff/password" className="pms-sidebar-footer-btn">
-                <KeyRound size={14} aria-hidden="true" />
-                <span>My Account · Change Password</span>
-              </Link>
-            )}
-            <button
-              type="button"
-              className="pms-sidebar-footer-btn"
-              disabled={endingDemo}
-              onClick={handleSignOut}
-            >
-              <LogOut size={14} aria-hidden="true" />
-              <span>{isDemo ? (endingDemo ? "Ending Demo…" : "End Demo") : "Sign Out"}</span>
-            </button>
-            <Link to="/" className="pms-public-link">
-              <span>Public overview</span>
-              <ExternalLink size={13} aria-hidden="true" />
-            </Link>
-          </div>
-        </div>
-      </aside>
+      <WorkspaceSidebar
+        sections={sections}
+        account={account}
+        initials={initials(account.fullName).toUpperCase()}
+        workspaceName={account.hotelName || (isAdmin ? "Administration" : "Staff workspace")}
+        roleName={(isDemo ? "Demo " : "") + (isAdmin ? "administrator" : "staff")}
+        isDemo={isDemo}
+        collapsed={collapsed && !mobileOpen}
+        onToggle={toggleNav}
+        ending={endingDemo}
+        onSignOut={handleSignOut}
+      />
 
       <div className="pms-content">
-        <header className="pms-top" ref={topBarRef}>
-          <div className="pms-top-left">
-            <button
-              className="pms-collapse icon-button"
-              type="button"
-              aria-label={collapsed ? "Open menu" : "Close menu"}
-              title={collapsed ? "Open menu" : "Close menu"}
-              aria-expanded={!collapsed}
-              aria-controls="pms-navigation"
-              onClick={() => setCollapsed((v) => !v)}
-            >
-              <Menu size={18} aria-hidden="true" />
-            </button>
-            <button
-              ref={mobileToggleRef}
-              className="pms-mobile-toggle icon-button"
-              type="button"
-              aria-label={mobileOpen ? "Close menu" : "Open menu"}
-              title={mobileOpen ? "Close menu" : "Open menu"}
-              aria-expanded={mobileOpen}
-              aria-controls="pms-navigation"
-              onClick={() => setMobileOpen((v) => !v)}
-            >
-              <Menu size={19} aria-hidden="true" />
-            </button>
-            <div className="pms-top-title">
-              <strong>{current}</strong>
-            </div>
-          </div>
+        <WorkspaceHeader
+          innerRef={topBarRef}
+          crumbs={crumbsFor(sections.flatMap((s) => s.items), location)}
+          onSearch={canReceive ? search : null}
+          timeLeft={isDemo && remainingSeconds !== null ? formatRemaining(remainingSeconds) : ""}
+          nearExpiry={nearExpiry}
+          canBook={canReceive && !booking}
+        />
 
-          <div className="pms-top-right">
-            {isDemo && remainingSeconds !== null && (
-              <span
-                className={"pms-demo-timer" + (nearExpiry ? " near-expiry" : "")}
-                role="timer"
-                aria-label={`Demo Mode ${formatRemaining(remainingSeconds)} remaining`}
-              >
-                <Clock size={14} aria-hidden="true" />
-                <span>Demo Mode | {formatRemaining(remainingSeconds)} remaining</span>
-              </span>
-            )}
-            <span className="pms-header-date">
-              <Calendar size={14} aria-hidden="true" />
-              {formatDate(hotelToday())}
-            </span>
-            <ThemeButton />
-            {isDemo ? (
-              <div className="pms-user-chip" title="Temporary Demo Account">
-                <span className="pms-avatar" aria-hidden="true">
-                  {initials(account.fullName).toUpperCase()}
-                </span>
-                <div className="pms-profile">
-                  <strong>{account.fullName}</strong>
-                  <small>Demo {label(account.role)}</small>
-                </div>
-              </div>
-            ) : (
-              <Link
-                to="/staff/password"
-                className="pms-user-chip"
-                title="My Account & Change Password"
-              >
-                <span className="pms-avatar" aria-hidden="true">
-                  {initials(account.fullName).toUpperCase()}
-                </span>
-                <div className="pms-profile">
-                  <strong>{account.fullName}</strong>
-                  <small>{label(account.role)}</small>
-                </div>
-              </Link>
-            )}
-            <button
-              type="button"
-              className="gx-btn gx-outline pms-signout"
-              aria-label={isDemo ? (endingDemo ? "Ending Demo" : "End Demo") : "Sign out"}
-              title={isDemo ? "End Demo" : "Sign out"}
-              disabled={endingDemo}
-              onClick={handleSignOut}
-            >
-              <LogOut size={15} aria-hidden="true" />
-              <span>{isDemo ? (endingDemo ? "Ending…" : "End Demo") : "Sign out"}</span>
-            </button>
-          </div>
-        </header>
-
-        <main className="gx-page pms-main" id="staff-main" tabIndex={-1}>
+        <main className="pms-main" id="staff-main" tabIndex={-1}>
           {isDemo && showWarn1 && (
             <div className="pms-banner error" role="alert">
               <AlertTriangle size={16} aria-hidden="true" />
               <span style={{ flex: "1 1 240px" }}>
-                Final warning: less than 1 minute remains before your temporary demo workspace expires and all demo data is deleted.
+                Your demo ends in less than a minute and its data will be deleted.
               </span>
               <button
                 type="button"
@@ -386,7 +302,7 @@ function StaffWorkspaceShell() {
             <div className="pms-banner warn" role="status">
               <AlertTriangle size={16} aria-hidden="true" />
               <span style={{ flex: "1 1 240px" }}>
-                Demo notice: less than 10 minutes remain in your temporary 2-hour demo session.
+                Less than 10 minutes left in your demo.
               </span>
               <button
                 type="button"
@@ -399,13 +315,13 @@ function StaffWorkspaceShell() {
             </div>
           )}
 
-          {isDemo && !noticeDismissed && (
-            <div className="pms-banner pms-demo-notice" role="region" aria-label="Temporary demo workspace notice">
-              <Info size={16} aria-hidden="true" style={{ flex: "none" }} />
-              <div className="pms-demo-notice-copy">
-                <p>{DEMO_WORKSPACE_NOTICE}</p>
-                <small>All payments and invoices in Demo Mode are simulations with no real financial charges.</small>
-              </div>
+          {/* The Today page says this beside its heading. */}
+          {isDemo && !noticeDismissed && location.pathname !== "/staff" && (
+            <div className="pms-banner info" role="region" aria-label="About this demo">
+              <Info size={18} aria-hidden="true" />
+              <span style={{ flex: "1 1 240px" }}>
+                This is your own demo hotel. Try anything: payments are not real, and everything is deleted when the demo ends.
+              </span>
               <button
                 type="button"
                 className="icon-button"
@@ -418,51 +334,41 @@ function StaffWorkspaceShell() {
           )}
 
           <Routes>
-            <Route index element={<Overview />} />
+            <Route index element={<TodayPage />} />
             {canReceive && (
               <>
                 <Route path="front-desk" element={<FrontDesk />} />
-                <Route path="guests" element={<Guests />} />
+                <Route path="guests" element={<GuestWorkspace />} />
                 <Route path="reservations" element={<FrontDesk initialTab="reservations" />} />
                 <Route path="new-reservation" element={<FrontDesk initialNewBooking />} />
               </>
             )}
             {canInventory && (
               <>
-                <Route path="rooms" element={<Rooms />} />
-                <Route path="operations" element={<Rooms initialTab="housekeeping" />} />
+                <Route path="rooms" element={<RoomsWorkspace initialTab="rooms" />} />
+                <Route path="operations" element={<RoomsWorkspace initialTab="housekeeping" />} />
               </>
             )}
-            <Route path="billing" element={<BillingWorkspace />} />
+            <Route path="billing" element={<BillingDesk />} />
             <Route
               path="smart-tools"
               element={
                 <Navigate
-                  to={isAdmin ? "/staff/reports" : "/staff/front-desk?new=1"}
+                  to={isAdmin ? "/staff/prices" : "/staff/front-desk?new=1"}
                   replace
                 />
               }
             />
             {isAdmin && (
               <>
-                <Route
-                  path="employees"
-                  element={
-                    isDemo ? (
-                      <DemoRestrictedPage
-                        title="Staff Account Administration Unavailable in Demo Mode"
-                        detail="Creating, editing, and resetting hotel employee accounts are disabled in Demo Mode to keep temporary workspaces isolated."
-                      />
-                    ) : (
-                      <StaffAccounts />
-                    )
-                  }
-                />
+                <Route path="employees" element={<StaffDirectory />} />
                 <Route
                   path="reports"
-                  element={<AdvancedWorkspace key="reports" group="Reports & settings" />}
+                  element={<ReportsWorkspace />}
                 />
-                <Route path="audit" element={<StaffAudit />} />
+                <Route path="prices" element={<PricesWorkspace />} />
+                <Route path="settings" element={<HotelDetails />} />
+                <Route path="audit" element={<ActivityLog />} />
               </>
             )}
             <Route
@@ -470,8 +376,8 @@ function StaffWorkspaceShell() {
               element={
                 isDemo ? (
                   <DemoRestrictedPage
-                    title="Password Management Unavailable in Demo Mode"
-                    detail="Demo accounts use temporary credentials tied to your 2-hour sandbox and cannot modify passwords."
+                    title="There is no password in the demo"
+                    detail="Demo accounts are temporary, so there is nothing to change here."
                   />
                 ) : (
                   <ChangePassword />
@@ -482,6 +388,25 @@ function StaffWorkspaceShell() {
           </Routes>
         </main>
       </div>
+
+      <nav className="pms-tabbar" aria-label="Quick navigation">
+        {tabs.map(({ to, title, icon: Icon, end }) => (
+          <NavLink key={to} end={Boolean(end)} to={to}>
+            <Icon size={21} aria-hidden="true" />
+            {title}
+          </NavLink>
+        ))}
+        <button
+          ref={mobileToggleRef}
+          type="button"
+          aria-expanded={mobileOpen}
+          aria-controls="pms-navigation"
+          onClick={() => setMobileOpen((v) => !v)}
+        >
+          {mobileOpen ? <X size={21} aria-hidden="true" /> : <Menu size={21} aria-hidden="true" />}
+          {mobileOpen ? "Close" : "More"}
+        </button>
+      </nav>
     </div>
   );
 }
@@ -492,11 +417,7 @@ export default function StaffWorkspace() {
   if (restoring) {
     return (
       <div className="pms-restore-wrap" role="status" aria-live="polite">
-        <div className="pms-panel" style={{ maxWidth: "420px", textAlign: "center" }}>
-          <p className="pms-loading" style={{ margin: 0 }}>
-            Verifying active workspace session…
-          </p>
-        </div>
+        <p>Opening the front desk…</p>
       </div>
     );
   }

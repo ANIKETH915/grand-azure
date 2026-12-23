@@ -1,31 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import {
-  Search,
-  CheckCircle2,
-  ArrowRight,
-  ArrowLeft,
-  UserPlus,
-  Sparkles,
-  X,
-  LayoutGrid,
-  List,
-  Pencil,
-  Users,
-  Layers,
-  Check,
-  Eye,
-} from "lucide-react";
+import { ArrowLeft, CheckCircle2, UserPlus, LayoutGrid, List, Check } from "lucide-react";
 import { useSession } from "../../context/SessionContext.jsx";
 import { money, label } from "../../services/apiClient.js";
 import { hotelToday, nextDay } from "../../utils/stay.js";
-import { formatDate } from "../../utils/displayDate.js";
+import { formatDate, formatStay } from "../../utils/displayDate.js";
 import { types } from "../../components/staff/workspaceConstants.js";
-import { Field, Feedback, Status, Table, SnapshotNote, SampleBadge } from "../../components/staff/WorkspaceUI.jsx";
+import { Field, Feedback, Table, SnapshotNote, SampleBadge } from "../../components/staff/WorkspaceUI.jsx";
 import { useSnapshot } from "../../hooks/useSnapshot.js";
 import { useMutation } from "../../hooks/useMutation.js";
 
-export function NewReservation({ embedded = false, onClose, onCreated, onViewReservation }) {
+export function NewReservation({ onClose, onCreated, onViewReservation }) {
   const { call, account } = useSession();
   const isAdmin = account.role === "ADMIN";
   const nav = useNavigate();
@@ -323,29 +308,13 @@ export function NewReservation({ embedded = false, onClose, onCreated, onViewRes
 
   const stepMeta = [
     { num: 1, title: "Guest" },
-    { num: 2, title: "Stay Details" },
-    { num: 3, title: "Room Selection" },
-    { num: 4, title: "Review & Confirm" },
+    { num: 2, title: "Dates" },
+    { num: 3, title: "Room" },
+    { num: 4, title: "Confirm" },
   ];
 
   return (
     <div className="pms-wizard">
-      {embedded && (
-        <div className="pms-wizard-top">
-          <div>
-            <h2>New Reservation</h2>
-            <p className="pms-note" style={{ margin: "4px 0 0" }}>
-              Four-step booking workflow with guest lookup, live availability, and room recommendations.
-            </p>
-          </div>
-          {onClose && (
-            <button type="button" className="gx-btn gx-outline" onClick={onClose}>
-              <X size={16} aria-hidden="true" /> Return to Front Desk
-            </button>
-          )}
-        </div>
-      )}
-
       <nav aria-label="Reservation progress" className="pms-steps">
         {stepMeta.map((s) => {
           const isCurrent = step === s.num;
@@ -366,7 +335,7 @@ export function NewReservation({ embedded = false, onClose, onCreated, onViewRes
               onClick={() => reachable && goToStep(s.num)}
             >
               <span className="pms-step-num" aria-hidden="true">
-                {isDone ? <Check size={14} /> : s.num}
+                {isDone ? <Check size={16} /> : s.num}
               </span>
               <span>{s.title}</span>
             </button>
@@ -380,83 +349,58 @@ export function NewReservation({ embedded = false, onClose, onCreated, onViewRes
           {/* STEP 1: GUEST */}
           {step === 1 && (
             <>
-              <div className="pms-section-head" style={{ marginBottom: 0 }}>
-                <div>
-                  <h2 ref={stageHeadingRef} tabIndex={-1}>
-                    Step 1 · Select or Register Guest
-                  </h2>
-                  <p>Search by guest name, phone number, email, or reference.</p>
-                </div>
+              <div className="pms-section-head">
+                <h2 ref={stageHeadingRef} tabIndex={-1}>
+                  {showNewGuest ? "New guest" : "Who is staying?"}
+                </h2>
                 <button
                   type="button"
                   className="gx-btn gx-outline"
-                  onClick={() => setShowNewGuest((v) => !v)}
+                  onClick={() => {
+                    guestSave.clear();
+                    setShowNewGuest((v) => !v);
+                  }}
                 >
-                  <UserPlus size={16} aria-hidden="true" />
-                  {showNewGuest ? "Select existing guest" : "Register New Guest"}
+                  {showNewGuest ? (
+                    "Choose an existing guest"
+                  ) : (
+                    <>
+                      <UserPlus size={18} aria-hidden="true" /> New guest
+                    </>
+                  )}
                 </button>
               </div>
 
               {showNewGuest ? (
-                <form className="pms-form" style={{ margin: 0 }} onSubmit={registerGuest}>
-                  <h2>New Guest Profile</h2>
-                  <Field title="Full name *">
+                <form className="pms-wizard-grid" onSubmit={registerGuest}>
+                  <Field title="Full name">
                     <input name="fullName" required maxLength={120} autoComplete="name" />
                   </Field>
-                  <Field title="Email address *">
+                  <Field title="Email">
                     <input name="email" type="email" required maxLength={254} autoComplete="email" />
                   </Field>
-                  <Field title="Phone number">
+                  <Field title="Phone (optional)">
                     <input name="phone" type="tel" maxLength={32} placeholder="+91" autoComplete="tel" />
                   </Field>
                   <Field title="Address (optional)">
                     <input name="address" maxLength={500} autoComplete="street-address" />
                   </Field>
-                  <div className="gx-actions">
+                  <div className="ga-actions">
                     <button className="gx-btn gx-gold" disabled={guestSave.busy}>
-                      {guestSave.busy ? "Saving…" : "Save & Continue"}
-                    </button>
-                    <button
-                      type="button"
-                      className="gx-btn gx-outline"
-                      onClick={() => setShowNewGuest(false)}
-                    >
-                      Cancel
+                      {guestSave.busy ? "Saving…" : "Save and choose dates"}
                     </button>
                   </div>
                 </form>
               ) : (
                 <>
-                  <Field title="Search guest directory">
+                  <Field title="Find a guest">
                     <input
                       type="search"
                       value={guestQuery}
                       onChange={(e) => setGuestQuery(e.target.value)}
-                      placeholder="Type guest name, phone, email, or #ID…"
+                      placeholder="Name, phone or email"
                     />
                   </Field>
-
-                  {chosenGuest && (
-                    <div className="pms-selected-box">
-                      <div>
-                        <strong style={{ display: "block", fontSize: "1rem" }}>
-                          {chosenGuest.fullName} (#{chosenGuest.customerId})
-                        </strong>
-                        <span style={{ fontSize: "0.875rem", color: "var(--muted)" }}>
-                          {chosenGuest.email}
-                          {chosenGuest.phone ? ` · ${chosenGuest.phone}` : ""}
-                          {chosenGuest.address ? ` · ${chosenGuest.address}` : ""}
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        className="gx-btn gx-gold"
-                        onClick={() => goToStep(2)}
-                      >
-                        Continue to Stay Details <ArrowRight size={16} aria-hidden="true" />
-                      </button>
-                    </div>
-                  )}
 
                   <SnapshotNote data={guestSnapshot} />
 
@@ -464,7 +408,7 @@ export function NewReservation({ embedded = false, onClose, onCreated, onViewRes
                     <div className="pms-guest-list" role="listbox" aria-label="Guest directory">
                       {filteredGuests.length === 0 ? (
                         <p className="pms-note">
-                          No matching guests found. Try a different term or register a new guest.
+                          No guest matches that. Check the spelling, or add a new guest.
                         </p>
                       ) : (
                         filteredGuests.map((g) => {
@@ -479,8 +423,7 @@ export function NewReservation({ embedded = false, onClose, onCreated, onViewRes
                               onClick={() => selectGuest(g.customerId, g)}
                             >
                               <strong>{g.fullName}</strong>
-                              <span>{g.email}</span>
-                              <span>{g.phone || "No phone on file"}</span>
+                              <span>{g.phone || g.email}</span>
                               <SampleBadge kind="guests" id={g.customerId} />
                             </button>
                           );
@@ -493,40 +436,26 @@ export function NewReservation({ embedded = false, onClose, onCreated, onViewRes
 
               <Feedback m={guestSave} />
 
-              <div className="pms-wizard-footer">
-                <span className="pms-note" style={{ margin: 0 }}>
-                  {chosenGuest
-                    ? `Selected: ${chosenGuest.fullName}`
-                    : "Choose a guest or register a new profile to proceed."}
-                </span>
-                <button
-                  type="button"
-                  className="gx-btn gx-gold"
-                  disabled={!guestId}
-                  onClick={() => goToStep(2)}
-                >
-                  Next: Stay Details <ArrowRight size={16} aria-hidden="true" />
-                </button>
-              </div>
+              {!showNewGuest && (
+                <div className="pms-wizard-footer">
+                  <span>{chosenGuest && <strong>{chosenGuest.fullName}</strong>}</span>
+                  <button type="button" className="gx-btn gx-gold" disabled={!guestId} onClick={() => goToStep(2)}>
+                    Choose dates
+                  </button>
+                </div>
+              )}
             </>
           )}
 
           {/* STEP 2: STAY DETAILS */}
           {step === 2 && (
-            <form onSubmit={checkAvailability} style={{ display: "grid", gap: "20px" }}>
-              <div className="pms-section-head" style={{ marginBottom: 0 }}>
-                <div>
-                  <h2 ref={stageHeadingRef} tabIndex={-1}>
-                    Step 2 · Stay Details &amp; Preferences
-                  </h2>
-                  <p>
-                    Enter stay dates, guest count, and optional room preferences to check live room availability.
-                  </p>
-                </div>
-              </div>
+            <form className="pms-wizard" onSubmit={checkAvailability}>
+              <h2 ref={stageHeadingRef} tabIndex={-1}>
+                When are they staying?
+              </h2>
 
               <div className="pms-wizard-grid">
-                <Field title="Check-in date *">
+                <Field title="Arrives">
                   <input
                     type="date"
                     min={hotelToday()}
@@ -536,7 +465,7 @@ export function NewReservation({ embedded = false, onClose, onCreated, onViewRes
                     disabled={loading}
                   />
                 </Field>
-                <Field title="Check-out date *">
+                <Field title="Leaves">
                   <input
                     type="date"
                     min={nextDay(dates.checkIn)}
@@ -546,7 +475,7 @@ export function NewReservation({ embedded = false, onClose, onCreated, onViewRes
                     disabled={loading}
                   />
                 </Field>
-                <Field title="Guests *">
+                <Field title="How many guests?">
                   <input
                     type="number"
                     min="1"
@@ -557,13 +486,24 @@ export function NewReservation({ embedded = false, onClose, onCreated, onViewRes
                     disabled={loading}
                   />
                 </Field>
-                <Field title="Preferred room category">
+              </div>
+              {nights > 0 && (
+                <p>
+                  <strong>
+                    {nights} {nights === 1 ? "night" : "nights"}
+                  </strong>
+                  , {formatStay(dates.checkIn, dates.checkOut)}
+                </p>
+              )}
+              <h3>Anything they prefer? (optional)</h3>
+              <div className="pms-wizard-grid">
+                <Field title="Room type">
                   <select
                     value={dates.preferredType}
                     onChange={(e) => updateDates("preferredType", e.target.value)}
                     disabled={loading}
                   >
-                    <option value="ANY">Any category</option>
+                    <option value="ANY">Any type</option>
                     {types.map((t) => (
                       <option key={t} value={t}>
                         {label(t)}
@@ -571,7 +511,7 @@ export function NewReservation({ embedded = false, onClose, onCreated, onViewRes
                     ))}
                   </select>
                 </Field>
-                <Field title="Preferred floor (optional)">
+                <Field title="Floor">
                   <input
                     type="number"
                     min="-1"
@@ -582,7 +522,7 @@ export function NewReservation({ embedded = false, onClose, onCreated, onViewRes
                     disabled={loading}
                   />
                 </Field>
-                <Field title="Target nightly budget in INR (optional)">
+                <Field title="Most they'll pay per night (₹)">
                   <input
                     type="number"
                     min="500"
@@ -595,15 +535,8 @@ export function NewReservation({ embedded = false, onClose, onCreated, onViewRes
                 </Field>
               </div>
 
-              {nights > 0 && (
-                <p className="pms-note" style={{ margin: 0 }}>
-                  Stay duration: <strong>{nights} {nights === 1 ? "night" : "nights"}</strong> (
-                  {formatDate(dates.checkIn)} – {formatDate(dates.checkOut)}).
-                </p>
-              )}
-
               {dateError && (
-                <div className="pms-banner error" role="alert" style={{ margin: 0 }}>
+                <div className="pms-banner error" role="alert">
                   <span>{dateError}</span>
                 </div>
               )}
@@ -615,11 +548,10 @@ export function NewReservation({ embedded = false, onClose, onCreated, onViewRes
                   disabled={loading}
                   onClick={() => goToStep(1)}
                 >
-                  <ArrowLeft size={16} aria-hidden="true" /> Back to Guest
+                  <ArrowLeft size={18} aria-hidden="true" /> Guest
                 </button>
                 <button type="submit" className="gx-btn gx-gold" disabled={loading}>
-                  <Search size={16} aria-hidden="true" />
-                  {loading ? "Checking Availability…" : "Check Availability"}
+                  {loading ? "Looking for rooms…" : "Show free rooms"}
                 </button>
               </div>
             </form>
@@ -628,15 +560,13 @@ export function NewReservation({ embedded = false, onClose, onCreated, onViewRes
           {/* STEP 3: ROOM SELECTION */}
           {step === 3 && (
             <>
-              <div className="pms-section-head" style={{ marginBottom: 0 }}>
+              <div className="pms-section-head">
                 <div>
                   <h2 ref={stageHeadingRef} tabIndex={-1}>
-                    Step 3 · Room Selection
+                    Which room?
                   </h2>
                   <p>
-                    {displayRooms.length} available room{displayRooms.length === 1 ? "" : "s"} for{" "}
-                    {formatDate(searched.checkIn)} – {formatDate(searched.checkOut)} ({nights}{" "}
-                    {nights === 1 ? "night" : "nights"}).
+                    {displayRooms.length} free, {formatStay(searched.checkIn, searched.checkOut)}
                   </p>
                 </div>
                 <div className="pms-tabs" role="group" aria-label="Room display layout">
@@ -645,33 +575,37 @@ export function NewReservation({ embedded = false, onClose, onCreated, onViewRes
                     className={"pms-tab" + (roomView === "cards" ? " active" : "")}
                     onClick={() => setRoomView("cards")}
                   >
-                    <LayoutGrid size={14} aria-hidden="true" /> Cards
+                    <LayoutGrid size={16} aria-hidden="true" /> Cards
                   </button>
                   <button
                     type="button"
                     className={"pms-tab" + (roomView === "list" ? " active" : "")}
                     onClick={() => setRoomView("list")}
                   >
-                    <List size={14} aria-hidden="true" /> Compact list
+                    <List size={16} aria-hidden="true" /> List
                   </button>
                 </div>
               </div>
 
               {hasPrefFilter && (
-                <div className="pms-banner success" style={{ margin: 0, justifyContent: "space-between" }}>
+                <div className="pms-banner info">
                   <span>
-                    Filtered by preferences ({label(searched.preferredType)}
-                    {searched.preferredFloor && searched.preferredFloor !== "-1"
-                      ? `, Floor ${searched.preferredFloor}`
-                      : ""}
-                    {searched.budget ? `, up to ${money(Number(searched.budget))}/night` : ""}).
+                    Showing only rooms they would like:{" "}
+                    {[
+                      searched.preferredType !== "ANY" && label(searched.preferredType).toLowerCase(),
+                      searched.preferredFloor && searched.preferredFloor !== "-1" && `floor ${searched.preferredFloor}`,
+                      searched.budget && `up to ${money(Number(searched.budget))}`,
+                    ]
+                      .filter(Boolean)
+                      .join(", ")}
+                    .
                   </span>
                   <button
                     type="button"
                     className="gx-link"
                     onClick={() => setShowAllMatching(true)}
                   >
-                    Show all {enrichedRooms.length} available rooms
+                    Show all {enrichedRooms.length}
                   </button>
                 </div>
               )}
@@ -680,8 +614,8 @@ export function NewReservation({ embedded = false, onClose, onCreated, onViewRes
                 <div className="pms-empty">
                   <span>
                     {enrichedRooms.length > 0
-                      ? "No available rooms match all selected preferences."
-                      : "No rooms are available for these stay dates and guest count."}
+                      ? "Rooms are free, but none match what they prefer."
+                      : "No room is free for these dates and this many guests."}
                   </span>
                   {enrichedRooms.length > 0 ? (
                     <button
@@ -689,7 +623,7 @@ export function NewReservation({ embedded = false, onClose, onCreated, onViewRes
                       className="gx-btn gx-outline"
                       onClick={() => setShowAllMatching(true)}
                     >
-                      Show all {enrichedRooms.length} available rooms
+                      Show all {enrichedRooms.length} free rooms
                     </button>
                   ) : (
                     <button
@@ -697,7 +631,7 @@ export function NewReservation({ embedded = false, onClose, onCreated, onViewRes
                       className="gx-btn gx-outline"
                       onClick={() => goToStep(2)}
                     >
-                      Adjust stay dates
+                      Change dates
                     </button>
                   )}
                 </div>
@@ -717,68 +651,47 @@ export function NewReservation({ embedded = false, onClose, onCreated, onViewRes
                         }
                         onClick={() => setPicked(r)}
                       >
-                        <div className="ga-smart-top">
-                          <strong style={{ fontSize: "1.1rem" }}>Room {r.roomNumber}</strong>
-                          {r.isBest ? (
-                            <span className="pms-best-tag">
-                              <Sparkles size={12} aria-hidden="true" /> Best Match
-                            </span>
-                          ) : (
-                            <Status value={r.status} />
-                          )}
-                        </div>
-                        <div className="pms-room-meta">
-                          <span>{label(r.roomType)}</span>
-                          <span>
-                            <Layers size={13} aria-hidden="true" /> Floor {r.floor}
-                          </span>
-                          <span>
-                            <Users size={13} aria-hidden="true" /> Up to {r.capacity}
-                          </span>
-                        </div>
-                        <SampleBadge kind="rooms" id={r.roomId} />
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "8px", paddingTop: "8px", borderTop: "1px solid var(--pms-border)" }}>
-                          <div>
-                            <div style={{ fontSize: "1rem", fontWeight: 700 }}>{money(r.price)}</div>
-                            <small style={{ color: "var(--muted)" }}>per night</small>
-                          </div>
-                          <div style={{ textAlign: "right" }}>
-                            <div style={{ fontSize: "1rem", fontWeight: 700 }}>{money(r.stayTotal)}</div>
-                            <small style={{ color: "var(--muted)" }}>est. {nights} {nights === 1 ? "night" : "nights"}</small>
-                          </div>
-                        </div>
-                        {r.score != null && (
-                          <small style={{ color: "var(--muted)" }}>
-                            Allocation rank #{r.rank} · Match score {r.score}
-                            {r.priceHint && Number(r.priceHint.adjustment_pct) !== 0
-                              ? ` · Demand ${r.priceHint.adjustment_pct > 0 ? "+" : ""}${r.priceHint.adjustment_pct}%`
-                              : ""}
+                        <span className="pms-room-card-top">
+                          <strong className="pms-room-number">{r.roomNumber}</strong>
+                          {r.isBest && <span className="pms-pill info">Best fit</span>}
+                        </span>
+                        <span>
+                          {label(r.roomType)}, floor {r.floor}, sleeps {r.capacity}
+                        </span>
+                        {r.status !== "AVAILABLE" && (
+                          <small className="is-warn">
+                            {{ CLEANING: "Being cleaned now", OCCUPIED: "Occupied until then" }[r.status] || label(r.status)}
                           </small>
                         )}
+                        <span>
+                          <strong>{money(r.stayTotal)}</strong> for {nights} {nights === 1 ? "night" : "nights"}
+                          <small>
+                            {money(r.price)} a night
+                            {r.priceHint && Number(r.priceHint.adjustment_pct) !== 0
+                              ? `, suggested ${money(Number(r.priceHint.recommended))}`
+                              : ""}
+                          </small>
+                        </span>
+                        <SampleBadge kind="rooms" id={r.roomId} />
                       </button>
                     );
                   })}
                 </div>
               ) : (
                 <Table
-                  headers={["Room", "Category", "Floor", "Capacity", "Nightly Rate", "Est. Stay Total", "Select"]}
+                  headers={["Room", "Type", "Floor", "Sleeps", "Per night", "Whole stay", ""]}
                   rows={displayRooms}
                   render={(r) => {
                     const isSelected = picked?.roomId === r.roomId;
                     return (
                       <tr key={r.roomId} className={isSelected ? "ga-selected" : ""}>
                         <td>
-                          <strong>Room {r.roomNumber}</strong>
-                          <div><SampleBadge kind="rooms" id={r.roomId} /></div>
-                          {r.isBest && (
-                            <div style={{ marginTop: "3px" }}>
-                              <span className="pms-best-tag">Best Match</span>
-                            </div>
-                          )}
+                          <strong>{r.roomNumber}</strong> <SampleBadge kind="rooms" id={r.roomId} />{" "}
+                          {r.isBest && <span className="pms-pill info">Best fit</span>}
                         </td>
                         <td>{label(r.roomType)}</td>
-                        <td>Floor {r.floor}</td>
-                        <td>Up to {r.capacity}</td>
+                        <td>{r.floor}</td>
+                        <td>{r.capacity}</td>
                         <td>{money(r.price)}</td>
                         <td>
                           <strong>{money(r.stayTotal)}</strong>
@@ -789,7 +702,7 @@ export function NewReservation({ embedded = false, onClose, onCreated, onViewRes
                             className={"gx-btn " + (isSelected ? "gx-gold" : "gx-outline")}
                             onClick={() => setPicked(r)}
                           >
-                            {isSelected ? "Selected" : "Select"}
+                            {isSelected ? "Chosen" : "Choose"}
                           </button>
                         </td>
                       </tr>
@@ -800,7 +713,7 @@ export function NewReservation({ embedded = false, onClose, onCreated, onViewRes
 
               <div className="pms-wizard-footer">
                 <button type="button" className="gx-btn gx-outline" onClick={() => goToStep(2)}>
-                  <ArrowLeft size={16} aria-hidden="true" /> Edit Stay Details
+                  <ArrowLeft size={18} aria-hidden="true" /> Dates
                 </button>
                 <button
                   type="button"
@@ -808,7 +721,7 @@ export function NewReservation({ embedded = false, onClose, onCreated, onViewRes
                   disabled={!picked}
                   onClick={() => goToStep(4)}
                 >
-                  Review &amp; Confirm <ArrowRight size={16} aria-hidden="true" />
+                  Check the booking
                 </button>
               </div>
             </>
@@ -817,48 +730,20 @@ export function NewReservation({ embedded = false, onClose, onCreated, onViewRes
           {/* STEP 4: REVIEW & CONFIRM */}
           {step === 4 && (
             <>
-              <div className="pms-section-head" style={{ marginBottom: 0 }}>
-                <div>
-                  <h2 ref={stageHeadingRef} tabIndex={-1}>
-                    {confirmed ? `Reservation #${confirmed.bookingId} Confirmed` : "Step 4 · Review & Confirm"}
-                  </h2>
-                  <p>
-                    {confirmed
-                      ? "Your reservation has been saved and confirmed by the hotel server."
-                      : "Verify guest information, stay dates, selected room, and estimated room charges before confirming."}
-                  </p>
-                </div>
-              </div>
+              <h2 ref={stageHeadingRef} tabIndex={-1}>
+                {confirmed ? "Booking saved" : "Is everything right?"}
+              </h2>
 
               {confirmed ? (
-                <div style={{ display: "grid", gap: "18px" }}>
-                  <div className="pms-banner success" role="status" style={{ margin: 0 }}>
+                <>
+                  <div className="pms-banner success" role="status">
                     <CheckCircle2 size={20} aria-hidden="true" />
-                    <div>
-                      <strong>Booking #{confirmed.bookingId} is confirmed</strong> · Server-confirmed total:{" "}
-                      <strong>{money(confirmed.totalAmount)}</strong> ({label(confirmed.bookingStatus)})
-                    </div>
+                    <span>
+                      {chosenGuest?.fullName || "The guest"} has room {picked?.roomNumber || confirmed.roomId},{" "}
+                      {formatStay(confirmed.checkIn, confirmed.checkOut)}. Booking number <strong>#{confirmed.bookingId}</strong>
+                      , room total <strong>{money(confirmed.totalAmount)}</strong>.
+                    </span>
                   </div>
-
-                  <div className="pms-review-grid">
-                    <div className="pms-review-section">
-                      <div>
-                        <strong>Guest</strong>
-                        <p className="pms-note" style={{ margin: "4px 0 0" }}>
-                          {chosenGuest?.fullName || `Guest #${confirmed.customerId}`}
-                          {chosenGuest?.email ? ` · ${chosenGuest.email}` : ""}
-                        </p>
-                      </div>
-                      <div>
-                        <strong>Stay &amp; Room</strong>
-                        <p className="pms-note" style={{ margin: "4px 0 0" }}>
-                          Room {picked?.roomNumber || confirmed.roomId} · {formatDate(confirmed.checkIn)} –{" "}
-                          {formatDate(confirmed.checkOut)} ({confirmed.guestCount} guests)
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-
                   <div className="pms-wizard-footer">
                     <div className="ga-actions">
                       <button
@@ -872,7 +757,7 @@ export function NewReservation({ embedded = false, onClose, onCreated, onViewRes
                           }
                         }}
                       >
-                        <Eye size={16} aria-hidden="true" /> View Reservation
+                        See the booking
                       </button>
                       <button
                         type="button"
@@ -882,74 +767,51 @@ export function NewReservation({ embedded = false, onClose, onCreated, onViewRes
                           else nav("/staff/front-desk");
                         }}
                       >
-                        Return to Front Desk
+                        Front desk
                       </button>
                     </div>
                     <button type="button" className="gx-link" onClick={resetBooking}>
-                      Start another booking
+                      Make another booking
                     </button>
                   </div>
-                </div>
+                </>
               ) : (
                 <>
-                  <div className="pms-review-grid">
-                    <div className="pms-review-section">
-                      <div>
-                        <small style={{ color: "var(--muted)", fontWeight: 600 }}>GUEST</small>
-                        <div style={{ fontWeight: 700, fontSize: "1rem", marginTop: "3px" }}>
-                          {chosenGuest?.fullName || `Guest #${guestId}`}
+                  <ul className="pms-list">
+                    {[
+                      [
+                        1,
+                        "Guest",
+                        chosenGuest?.fullName || `Guest #${guestId}`,
+                        [chosenGuest?.phone, chosenGuest?.email].filter(Boolean).join(", "),
+                      ],
+                      [
+                        2,
+                        "Dates",
+                        formatStay(activeCheckIn, activeCheckOut),
+                        `${nights} ${nights === 1 ? "night" : "nights"}, ${searched?.guestCount || dates.guestCount} ${
+                          Number(searched?.guestCount || dates.guestCount) === 1 ? "guest" : "guests"
+                        }`,
+                      ],
+                      [
+                        3,
+                        "Room",
+                        `Room ${picked?.roomNumber}, ${label(picked?.roomType).toLowerCase()}`,
+                        `Floor ${picked?.floor}, ${money(picked?.price)} a night`,
+                      ],
+                    ].map(([target, name, main, more]) => (
+                      <li key={name}>
+                        <span className="pms-list-label">{name}</span>
+                        <div>
+                          <strong>{main}</strong>
+                          <small>{more}</small>
                         </div>
-                        {chosenGuest && (
-                          <div style={{ fontSize: "0.875rem", color: "var(--muted)", marginTop: "2px" }}>
-                            {chosenGuest.email}
-                            {chosenGuest.phone ? ` · ${chosenGuest.phone}` : ""}
-                          </div>
-                        )}
-                      </div>
-                      <button type="button" className="gx-btn gx-outline" onClick={() => goToStep(1)}>
-                        <Pencil size={14} aria-hidden="true" /> Edit
-                      </button>
-                    </div>
-
-                    <div className="pms-review-section">
-                      <div>
-                        <small style={{ color: "var(--muted)", fontWeight: 600 }}>STAY DETAILS</small>
-                        <div style={{ fontWeight: 700, fontSize: "1rem", marginTop: "3px" }}>
-                          {formatDate(searched?.checkIn || dates.checkIn)} –{" "}
-                          {formatDate(searched?.checkOut || dates.checkOut)} ({nights}{" "}
-                          {nights === 1 ? "night" : "nights"})
-                        </div>
-                        <div style={{ fontSize: "0.875rem", color: "var(--muted)", marginTop: "2px" }}>
-                          {searched?.guestCount || dates.guestCount} guest(s)
-                        </div>
-                      </div>
-                      <button type="button" className="gx-btn gx-outline" onClick={() => goToStep(2)}>
-                        <Pencil size={14} aria-hidden="true" /> Edit
-                      </button>
-                    </div>
-
-                    <div className="pms-review-section">
-                      <div>
-                        <small style={{ color: "var(--muted)", fontWeight: 600 }}>SELECTED ROOM &amp; ESTIMATE</small>
-                        <div style={{ fontWeight: 700, fontSize: "1rem", marginTop: "3px" }}>
-                          Room {picked?.roomNumber} · {label(picked?.roomType)} (Floor {picked?.floor})
-                        </div>
-                        <div style={{ fontSize: "0.875rem", color: "var(--muted)", marginTop: "2px" }}>
-                          {money(picked?.price)} × {nights} {nights === 1 ? "night" : "nights"} ={" "}
-                          <strong>
-                            {money(
-                              picked?.stayTotal ??
-                                (Math.round(Number(picked?.price || 0) * 100) * Math.max(1, nights)) / 100
-                            )}
-                          </strong>{" "}
-                          (Estimated before taxes/services)
-                        </div>
-                      </div>
-                      <button type="button" className="gx-btn gx-outline" onClick={() => goToStep(3)}>
-                        <Pencil size={14} aria-hidden="true" /> Edit
-                      </button>
-                    </div>
-                  </div>
+                        <button type="button" className="gx-link" onClick={() => goToStep(target)}>
+                          Change
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
 
                   <Feedback m={m} />
 
@@ -960,7 +822,7 @@ export function NewReservation({ embedded = false, onClose, onCreated, onViewRes
                       disabled={m.busy}
                       onClick={() => goToStep(3)}
                     >
-                      <ArrowLeft size={16} aria-hidden="true" /> Back to Rooms
+                      <ArrowLeft size={18} aria-hidden="true" /> Room
                     </button>
                     <button
                       type="button"
@@ -968,8 +830,7 @@ export function NewReservation({ embedded = false, onClose, onCreated, onViewRes
                       disabled={!guestId || !picked || !searched || m.busy}
                       onClick={confirmBooking}
                     >
-                      {m.busy ? "Confirming…" : "Confirm Reservation"}
-                      <ArrowRight size={16} aria-hidden="true" />
+                      {m.busy ? "Saving…" : "Book this room"}
                     </button>
                   </div>
                 </>
@@ -979,27 +840,27 @@ export function NewReservation({ embedded = false, onClose, onCreated, onViewRes
         </section>
 
         {/* RIGHT 30% SUMMARY PANEL */}
-        <aside className="pms-panel pms-booking-summary" aria-label="Reservation Summary">
-          <h2>Reservation Summary</h2>
+        <aside className="pms-panel pms-booking-summary" aria-label="This booking">
+          <h2>This booking</h2>
           <dl className="pms-dl">
             <dt>Guest</dt>
-            <dd>{chosenGuest?.fullName || (guestId ? `Guest #${guestId}` : "Not selected")}</dd>
-            <dt>Check-in</dt>
+            <dd>{chosenGuest?.fullName || (guestId ? `Guest #${guestId}` : "Not chosen")}</dd>
+            <dt>Arrives</dt>
             <dd>{formatDate(activeCheckIn)}</dd>
-            <dt>Check-out</dt>
+            <dt>Leaves</dt>
             <dd>{formatDate(activeCheckOut)}</dd>
             <dt>Nights</dt>
             <dd>{nights || "—"}</dd>
             <dt>Guests</dt>
             <dd>{searched?.guestCount || dates.guestCount}</dd>
             <dt>Room</dt>
-            <dd>{picked ? `Room ${picked.roomNumber} (${label(picked.roomType)})` : "Not selected"}</dd>
-            <dt>Nightly rate</dt>
+            <dd>{picked ? `${picked.roomNumber}, ${label(picked.roomType).toLowerCase()}` : "Not chosen"}</dd>
+            <dt>Per night</dt>
             <dd>{picked ? money(picked.price) : "—"}</dd>
           </dl>
 
           <div className="pms-total">
-            <span>{confirmed ? "Confirmed room total" : "Estimated room charges"}</span>
+            <span>Room total</span>
             <strong>
               {confirmed
                 ? money(confirmed.totalAmount)
@@ -1012,11 +873,7 @@ export function NewReservation({ embedded = false, onClose, onCreated, onViewRes
             </strong>
           </div>
 
-          <p className="pms-note" style={{ margin: 0 }}>
-            {confirmed
-              ? `Status: ${label(confirmed.bookingStatus)}. Taxes and additional services are managed in Guest Folio & Checkout.`
-              : "Estimated charges reflect nightly room rate only. Final total is confirmed by the hotel server."}
-          </p>
+          <p className="pms-note">Before tax and extras. Those go on the bill.</p>
         </aside>
       </div>
     </div>

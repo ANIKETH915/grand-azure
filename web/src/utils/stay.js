@@ -12,16 +12,6 @@ function parseDate(s) {
 export function nextDay(s) {
   const t = parseDate(s); return Number.isFinite(t) ? new Date(t+DAY).toISOString().slice(0,10) : '';
 }
-export function validateStay({checkIn, checkOut, guests}, today = hotelToday()) {
-  const errors = {};
-  const start = parseDate(checkIn), end = parseDate(checkOut);
-  const nights = (end-start)/DAY;
-  if (!Number.isFinite(start) || checkIn < today) errors.checkIn = 'Choose today or a future check-in date.';
-  if (!Number.isFinite(end) || !Number.isFinite(nights) || nights < 1) errors.checkOut = 'Check-out must be after check-in.';
-  else if (nights > 30) errors.checkOut = 'Choose up to 30 nights for this preview.';
-  if (!/^[1-6]$/.test(String(guests))) errors.guests = 'Choose between one and six guests.';
-  return { errors, valid: Object.keys(errors).length === 0, nights };
-}
-export function formatStayDate(value) {
-  return new Intl.DateTimeFormat('en-IN',{dateStyle:'long',timeZone:'UTC'}).format(new Date(parseDate(value)));
+export function addDays(s, n) {
+  const t = parseDate(s); return Number.isFinite(t) ? new Date(t+n*DAY).toISOString().slice(0,10) : '';
 }

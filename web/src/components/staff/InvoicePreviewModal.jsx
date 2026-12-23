@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
-import { Download, Printer, X, AlertTriangle, AlertCircle, FileText } from "lucide-react";
+import { AlertTriangle, AlertCircle } from "lucide-react";
 import { useSession } from "../../context/SessionContext.jsx";
-import { money } from "../../services/apiClient.js";
-import { formatDate } from "../../utils/displayDate.js";
+import { label, money } from "../../services/apiClient.js";
+import { Dialog } from "../ui/Dialog.jsx";
+import { formatStay, readableLine } from "../../utils/displayDate.js";
 import { saveBlob } from "../../utils/reportExport.js";
 import { Status, Table, SampleBadge } from "./WorkspaceUI.jsx";
-import { labels, format } from "../../pages/staff/advanced/advancedFormat.js";
+import { formatTime } from "../../utils/auditTime.js";
+import { methodName } from "../billing/parts.jsx";
 
 export function InvoicePreviewModal({ bookingId, initialFolio = null, onClose }) {
   const { call } = useSession();
@@ -71,7 +73,8 @@ export function InvoicePreviewModal({ bookingId, initialFolio = null, onClose })
     initialFolio?.invoice_number ||
     (initialFolio?.invoice_id ? `GA-${String(initialFolio.invoice_id).padStart(8, "0")}` : `Reservation #${bookingId}`);
 
-  const issuedAt = summary?.issued_at || initialFolio?.issued_at || "Recorded on original statement";
+  const issued = summary?.issued_at || initialFolio?.issued_at;
+  const issuedAt = issued ? formatTime(issued) : "date on original";
   const useSummary = Boolean(summary);
   const guestName = useSummary ? summary.guest || "Guest" : initialFolio?.guest || "Guest";
   const guestPhone = useSummary ? summary.guest_phone || "" : initialFolio?.guest_phone || "";
@@ -84,28 +87,7 @@ export function InvoicePreviewModal({ bookingId, initialFolio = null, onClose })
   const dueValue = summary?.due != null ? Number(summary.due) : null;
 
   return (
-    <div
-      className="pms-modal-backdrop ga-invoice-modal-wrap"
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Invoice ${invoiceNumber}`}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div className="pms-modal pms-modal-wide ga-invoice-modal">
-        <div className="pms-section-head ga-no-print" style={{ marginBottom: 0 }}>
-          <div>
-            <h2>Invoice {invoiceNumber}</h2>
-            <p className="pms-note" style={{ margin: "2px 0 0" }}>
-              Archived original invoice · Issued {issuedAt}
-            </p>
-          </div>
-          <button type="button" className="icon-button" aria-label="Close invoice preview" onClick={onClose}>
-            <X size={16} />
-          </button>
-        </div>
-
+    <Dialog wide className="ga-invoice-modal-wrap" title={`Invoice ${invoiceNumber}`} onClose={onClose}>
         {error && (
           <div className="pms-banner error ga-no-print" role="alert">
             <AlertCircle size={16} aria-hidden="true" />
@@ -115,52 +97,50 @@ export function InvoicePreviewModal({ bookingId, initialFolio = null, onClose })
 
         {loading ? (
           <p className="pms-loading" role="status">
-            Loading original invoice record…
+            Loading the invoice…
           </p>
         ) : summary ? (
           <div className="ga-invoice-doc" id="ga-printable-invoice">
             <div className="ga-invoice-doc-head">
               <div>
-                <span className="ga-invoice-kicker">Grand Azure Hotel Management</span>
-                <h3>Tax Invoice / Folio Statement</h3>
-                <p>
-                  Invoice <strong>{invoiceNumber}</strong> · Issued {issuedAt}
-                </p>
+                <h3>Grand Azure</h3>
+                <p>Tax invoice {invoiceNumber}</p>
+                <p>Issued {issuedAt}</p>
               </div>
               <div className="ga-invoice-doc-badge">
                 <Status value={summary.status || "ISSUED"} />
-                <span className="ga-invoice-ref">Reservation #{bookingId}</span>
+                <span className="ga-invoice-ref">Booking #{bookingId}</span>
                 <SampleBadge kind="invoices" id={summary?.invoice_id || initialFolio?.invoice_id} />
               </div>
             </div>
 
             <div className="ga-invoice-meta-grid">
               <div className="ga-invoice-meta-card">
-                <span>Guest details</span>
+                <span>Guest</span>
                 <strong>{guestName}</strong>
                 {guestPhone && <small>{guestPhone}</small>}
                 {guestEmail && <small>{guestEmail}</small>}
               </div>
               <div className="ga-invoice-meta-card">
-                <span>Room &amp; stay dates</span>
+                <span>Stay</span>
                 <strong>
                   Room {roomNumber}
-                  {roomType ? ` · ${labels(roomType)}` : ""}
+                  {roomType ? `, ${label(roomType).toLowerCase()}` : ""}
                 </strong>
                 <small>
-                  {checkIn && checkOut ? `${formatDate(checkIn)} – ${formatDate(checkOut)}` : "Stay dates unavailable"}
+                  {checkIn && checkOut ? formatStay(checkIn, checkOut) : "Dates not recorded"}
                 </small>
                 {summary.nightly_rate != null && (
-                  <small>Locked nightly rate: {money(Number(summary.nightly_rate))}</small>
+                  <small>{money(Number(summary.nightly_rate))} a night</small>
                 )}
               </div>
               <div className="ga-invoice-meta-card">
-                <span>Archived balance</span>
+                <span>Total</span>
                 <strong>{money(Number(summary.total ?? initialFolio?.invoice_total ?? 0))}</strong>
-                <small>Payments received: {money(Number(summary.received ?? 0))}</small>
+                <small>Received: {money(Number(summary.received ?? 0))}</small>
                 <small>
-                  Outstanding balance:{" "}
-                  <strong style={{ color: dueValue > 0 ? "var(--alert)" : "inherit" }}>
+                  Left to pay:{" "}
+                  <strong style={{ color: dueValue > 0 ? "var(--danger-text)" : "inherit" }}>
                     {dueValue != null ? money(dueValue) : "—"}
                   </strong>
                 </small>
@@ -169,14 +149,14 @@ export function InvoicePreviewModal({ bookingId, initialFolio = null, onClose })
 
             {structuredAvailable ? (
               <div style={{ display: "grid", gap: "8px" }}>
-                <h4>Original Room &amp; Service Charges</h4>
+                <h4>Charges</h4>
                 <Table
-                  headers={["Description", "Gross", "Discount", "Tax %", "Tax", "Total"]}
+                  headers={["Item", "Price", "Discount", "Tax rate", "Tax", "Total"]}
                   rows={charges}
                   emptyText="No itemized charges were stored."
                   render={(line, i) => (
                     <tr key={i}>
-                      <td>{line.description}</td>
+                      <td>{readableLine(line.description)}</td>
                       <td>{money(Number(line.gross))}</td>
                       <td>{money(Number(line.discount))}</td>
                       <td>{line.tax_pct}%</td>
@@ -198,7 +178,7 @@ export function InvoicePreviewModal({ bookingId, initialFolio = null, onClose })
                     Tax: <strong>{money(Number(summary.tax))}</strong>
                   </span>
                   <span>
-                    Invoice Total: <strong>{money(Number(summary.total))}</strong>
+                    Total: <strong>{money(Number(summary.total))}</strong>
                   </span>
                 </div>
               </div>
@@ -216,22 +196,22 @@ export function InvoicePreviewModal({ bookingId, initialFolio = null, onClose })
             )}
 
             <div style={{ display: "grid", gap: "8px" }}>
-              <h4>Original Payment History</h4>
+              <h4>Payments</h4>
               <Table
-                headers={["Method", "Amount", "Reference", "Payment Date", "Refunded"]}
+                headers={["Paid by", "Amount", "Reference", "Date", "Refunded"]}
                 rows={payments}
                 emptyText="No individual payment records are attached to this booking."
                 render={(p) => (
                   <tr key={p.payment_id}>
                     <td>
-                      {labels(p.payment_method)}
+                      {methodName(p.payment_method)}
                       <div><SampleBadge kind="payments" id={p.payment_id} /></div>
                     </td>
                     <td>
                       <strong>{money(Number(p.amount))}</strong>
                     </td>
-                    <td>{p.transaction_id || "—"}</td>
-                    <td>{format("payment_date", p.payment_date)}</td>
+                    <td className="is-ref">{p.transaction_id || "—"}</td>
+                    <td>{formatTime(p.payment_date)}</td>
                     <td>{money(Number(p.refunded || 0))}</td>
                   </tr>
                 )}
@@ -240,8 +220,8 @@ export function InvoicePreviewModal({ bookingId, initialFolio = null, onClose })
 
             {structuredAvailable && summary.snapshot && (
               <details className="ga-no-print">
-                <summary className="gx-link" style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-                  <FileText size={14} aria-hidden="true" /> View original archived text receipt
+                <summary className="gx-link">
+                  Text copy of the invoice
                 </summary>
                 <pre className="ga-invoice" style={{ marginTop: "8px" }}>
                   {summary.snapshot}
@@ -253,7 +233,7 @@ export function InvoicePreviewModal({ bookingId, initialFolio = null, onClose })
 
         <div className="ga-actions ga-no-print">
           <button type="button" className="gx-btn gx-gold" disabled={loading || !summary} onClick={handlePrint}>
-            <Printer size={14} aria-hidden="true" /> Print invoice
+            Print
           </button>
           <button
             type="button"
@@ -261,13 +241,9 @@ export function InvoicePreviewModal({ bookingId, initialFolio = null, onClose })
             disabled={loading || downloading || !summary}
             onClick={handleDownloadPdf}
           >
-            <Download size={14} aria-hidden="true" /> {downloading ? "Preparing PDF…" : "Download PDF"}
-          </button>
-          <button type="button" className="gx-btn gx-outline" onClick={onClose}>
-            Close
+            {downloading ? "Preparing PDF…" : "Download PDF"}
           </button>
         </div>
-      </div>
-    </div>
+    </Dialog>
   );
 }

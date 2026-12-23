@@ -15,6 +15,8 @@ final class BillingOperations extends OperationsSupport {
         super(db, auth, reservations);
     }
 
+    private static final java.time.format.DateTimeFormatter STAMP = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+
     record Line(String description, BigDecimal gross, BigDecimal taxRate) {}
 
     record Bill(BigDecimal subtotal, BigDecimal discount, BigDecimal tax, BigDecimal total, BigDecimal received, BigDecimal refunded, BigDecimal due, List<Map<String, Object>> lines) {}
@@ -24,7 +26,7 @@ final class BillingOperations extends OperationsSupport {
     }
 
     Map<String, Object> invoice(long id) {
-        return one("SELECT id,booking_id,issued_at,snapshot,total FROM ga_invoices WHERE booking_id=?", id);
+        return one("SELECT id,booking_id,issued_at,business_date,snapshot,total FROM ga_invoices WHERE booking_id=?", id);
     }
 
     boolean invoiced(long id) {
@@ -46,9 +48,16 @@ final class BillingOperations extends OperationsSupport {
 
     Bill calculate(long id, Map<String, Object> b, String roomLabel) {
         Map<String, Object> f = one("SELECT * FROM ga_folios WHERE booking_id=?", id);
+        var charges = db.queryForList("SELECT * FROM ga_charges WHERE booking_id=? ORDER BY id", id);
+        BigDecimal received = sum("SELECT COALESCE(sum(amount),0) FROM payments WHERE booking_id=?", id), refunded = sum("SELECT COALESCE(sum(r.amount),0) FROM ga_refunds r JOIN payments p USING(payment_id) WHERE p.booking_id=?", id);
+        return calculate(b, roomLabel, f, charges, received, refunded);
+    }
+
+    /** The one bill calculation, on records already read, so reports can load many bills in a few queries. */
+    static Bill calculate(Map<String, Object> b, String roomLabel, Map<String, Object> f, List<Map<String, Object>> charges, BigDecimal received, BigDecimal refunded) {
         var source = new ArrayList<Line>();
         source.add(new Line("Room " + roomLabel + " | " + b.get("check_in") + " to " + b.get("check_out"), num(b, "total_amount"), num(f, "room_tax_pct")));
-        for (var c : db.queryForList("SELECT * FROM ga_charges WHERE booking_id=? ORDER BY id", id)) source.add(new Line(c.get("description") + " x " + c.get("quantity"), num(c, "unit_price").multiply(num(c, "quantity")), num(c, "tax_pct")));
+        for (var c : charges) source.add(new Line(c.get("description") + " x " + c.get("quantity"), num(c, "unit_price").multiply(num(c, "quantity")), num(c, "tax_pct")));
         BigDecimal subtotal = source.stream().map(Line::gross).reduce(ZERO, BigDecimal::add), discount = num(f, "discount");
         if (discount.compareTo(subtotal)> 0) throw conflict("Discount exceeds charges");
         BigDecimal left = discount, remainingGross = subtotal, tax = ZERO;
@@ -63,8 +72,17 @@ final class BillingOperations extends OperationsSupport {
         }
         BigDecimal total = subtotal.subtract(discount).add(tax);
         if (total.compareTo(new BigDecimal("999999999999.99"))> 0) throw conflict("Folio total exceeds supported limit");
-        BigDecimal received = sum("SELECT COALESCE(sum(amount),0) FROM payments WHERE booking_id=?", id), refunded = sum("SELECT COALESCE(sum(r.amount),0) FROM ga_refunds r JOIN payments p USING(payment_id) WHERE p.booking_id=?", id);
         return new Bill(subtotal, discount, tax, total, received, refunded, total.subtract(received).add(refunded), lines);
+    }
+
+    /** Amount still due on every open bill (active stay, not yet invoiced). */
+    BigDecimal openBalance() {
+        String open = " JOIN bookings b USING(booking_id) WHERE b.booking_status IN ('CONFIRMED','CHECKED_IN') AND NOT EXISTS(SELECT 1 FROM ga_invoices i WHERE i.booking_id=b.booking_id)";
+        var charges = new HashMap<Object, List<Map<String, Object>>>();
+        for (var c : db.queryForList("SELECT c.* FROM ga_charges c JOIN ga_folios f USING(booking_id)" + open + " ORDER BY c.id")) charges.computeIfAbsent(c.get("booking_id"), k -> new ArrayList<>()).add(c);
+        BigDecimal outstanding = ZERO;
+        for (var row : db.queryForList("SELECT f.*,b.check_in,b.check_out,b.total_amount,COALESCE((SELECT sum(p.amount) FROM payments p WHERE p.booking_id=b.booking_id),0) AS received,COALESCE((SELECT sum(r.amount) FROM ga_refunds r JOIN payments p USING(payment_id) WHERE p.booking_id=b.booking_id),0) AS refunded FROM ga_folios f" + open)) outstanding = outstanding.add(calculate(row, "", row, charges.getOrDefault(row.get("booking_id"), List.of()), num(row, "received"), num(row, "refunded")).due().max(ZERO));
+        return outstanding;
     }
 
     void paymentState(long id, Bill f) {
@@ -128,9 +146,19 @@ final class BillingOperations extends OperationsSupport {
         }
         var f = calculate(id, b);
         var out = new ArrayList<Map<String, Object>>();
-        out.add(Map.of("booking_id", id, "guest", b.get("guest_name"), "subtotal", f.subtotal(), "discount", f.discount(), "tax", f.tax(), "total", f.total(), "received", f.received(), "refunded", f.refunded(), "due", f.due(), "status", "OPEN"));
+        var summary = new LinkedHashMap<String, Object>(Map.of("booking_id", id, "guest", b.get("guest_name"), "subtotal", f.subtotal(), "discount", f.discount(), "tax", f.tax(), "total", f.total(), "received", f.received(), "refunded", f.refunded(), "due", f.due(), "status", "OPEN"));
+        summary.put("check_in", b.get("check_in"));
+        summary.put("check_out", b.get("check_out"));
+        summary.put("booking_status", b.get("booking_status"));
+        summary.put("early_departure", earlyDeparture(b));
+        out.add(summary);
         out.addAll(f.lines());
         return out;
+    }
+
+    /** The guest is in the hotel and the booked departure date has not come yet. */
+    private static boolean earlyDeparture(Map<String, Object> b) {
+        return "CHECKED_IN".equals(b.get("booking_status")) && today().isBefore(LocalDate.parse(b.get("check_out").toString()));
     }
 
     static String inr(BigDecimal x) {
@@ -174,11 +202,14 @@ final class BillingOperations extends OperationsSupport {
         s.append(setting("hotel_name")).append('\n').append(setting("hotel_address")).append('\n');
         if (!setting("hotel_tax_id").isBlank()) s.append("Tax ID: ").append(setting("hotel_tax_id")).append('\n');
         s.append("Guest invoice / statement | Reservation #").append(id).append('\n').append("Guest: ").append(b.get("guest_name")).append(" | Room: ").append(b.get("room_number")).append('\n').append("Stay: ").append(b.get("check_in")).append(" to ").append(b.get("check_out")).append('\n');
+        if (b.get("actual_check_in") instanceof java.sql.Timestamp t) s.append("Arrived: ").append(STAMP.format(t.toInstant().atZone(ZONE))).append(" IST\n");
+        s.append(earlyDeparture(b) ? "Early departure: " : "Departure: ").append(today()).append('\n');
         s.append("Room Type: ").append(safeField(b.get("room_type"))).append(" | Phone: ").append(safeField(b.get("guest_phone"))).append(" | Email: ").append(safeField(b.get("guest_email"))).append('\n');
         s.append("Issued: ").append(today()).append(" (IST)\n\n");
         for (var line : f.lines()) s.append(line.get("description")).append('\n').append("  Gross ").append(inr(num(line, "gross"))).append(" | Discount ").append(inr(num(line, "discount"))).append(" | Tax ").append(line.get("tax_pct")).append("%: ").append(inr(num(line, "tax"))).append(" | Total ").append(inr(num(line, "total"))).append('\n');
         s.append("\nSubtotal: ").append(inr(f.subtotal())).append("\nDiscount: ").append(inr(f.discount())).append("\nTax: ").append(inr(f.tax())).append("\nTotal: ").append(inr(f.total())).append("\nPayments: ").append(inr(f.received())).append("\nRefunds: ").append(inr(f.refunded())).append("\nBalance: ").append(inr(f.due())).append('\n');
-        for (var p : db.queryForList("SELECT payment_method,amount,payment_date FROM payments WHERE booking_id=? ORDER BY payment_id", id)) s.append(p.get("payment_method")).append(" | ").append(inr(num(p, "amount"))).append(" | ").append(p.get("payment_date")).append('\n');
+        for (var p : db.queryForList("SELECT payment_method,amount,to_char(payment_date AT TIME ZONE 'Asia/Kolkata','YYYY-MM-DD HH24:MI') || ' IST' AS paid_at,transaction_id FROM payments WHERE booking_id=? ORDER BY payment_id", id)) s.append(p.get("payment_method")).append(" | ").append(inr(num(p, "amount"))).append(" | ").append(p.get("paid_at")).append(" | Ref ").append(p.get("transaction_id")).append('\n');
+        for (var r : db.queryForList("SELECT r.amount,to_char(r.created_at AT TIME ZONE 'Asia/Kolkata','YYYY-MM-DD HH24:MI') || ' IST' AS paid_at,r.reason FROM ga_refunds r JOIN payments p USING(payment_id) WHERE p.booking_id=? ORDER BY r.id", id)) s.append("REFUND | ").append(inr(num(r, "amount"))).append(" | ").append(r.get("paid_at")).append(" | Ref ").append(r.get("reason")).append('\n');
         return s.toString();
     }
 
@@ -268,6 +299,10 @@ final class BillingOperations extends OperationsSupport {
             w.append(" AND b.check_out=?");
             args.add(historyDate(p, "checkOut"));
         }
+        if (!optional(p, "checkOutBy", 20).isEmpty()) {
+            w.append(" AND b.check_out<=?");
+            args.add(historyDate(p, "checkOutBy"));
+        }
         return new FolioWhere(w.toString(), args, invoicedSort || "issued".equals(optional(p, "sort", 20)));
     }
 
@@ -293,7 +328,7 @@ final class BillingOperations extends OperationsSupport {
     }
 
     List<Map<String, Object>> payments(Map<String, String> p) {
-        return db.queryForList("SELECT p.payment_id,p.payment_method,p.amount,p.transaction_id,p.payment_date,COALESCE((SELECT sum(r.amount) FROM ga_refunds r WHERE r.payment_id=p.payment_id),0) AS refunded FROM payments p WHERE booking_id=? ORDER BY payment_id", id(p, "bookingId"));
+        return db.queryForList("SELECT p.payment_id,p.payment_method,p.amount,p.transaction_id,p.payment_date," + PAYMENT_DAY + " AS business_date,COALESCE((SELECT sum(r.amount) FROM ga_refunds r WHERE r.payment_id=p.payment_id),0) AS refunded FROM payments p WHERE booking_id=? ORDER BY payment_id", id(p, "bookingId"));
     }
 
     List<Map<String, Object>> catalog(int limit, int offset) {
@@ -339,7 +374,7 @@ final class BillingOperations extends OperationsSupport {
         var f = calculate(id, b);
         if (amt.compareTo(f.due())> 0) throw conflict("Payment exceeds outstanding balance");
         if (exists("SELECT EXISTS(SELECT 1 FROM payments WHERE LOWER(btrim(transaction_id))=LOWER(?))", ref)) throw conflict("Duplicate transaction reference");
-        db.update("INSERT INTO payments(booking_id,payment_method,amount,transaction_id,request_id) VALUES (?,?,?,?,?)", id, method, amt, ref, reqId);
+        db.update("INSERT INTO payments(booking_id,payment_method,amount,transaction_id,request_id,business_date) VALUES (?,?,?,?,?,?)", id, method, amt, ref, reqId, businessDay());
         paymentState(id, calculate(id, b));
         event(actor, "PAYMENT_RECORDED", "BOOKING", id);
     }
@@ -363,7 +398,7 @@ final class BillingOperations extends OperationsSupport {
         var b = open(id);
         BigDecimal amount = positive(p, "amount"), already = sum("SELECT COALESCE(sum(amount),0) FROM ga_refunds WHERE payment_id=?", payment);
         if (amount.add(already).compareTo(num(pay, "amount"))> 0) throw conflict("Refund exceeds received payment");
-        db.update("INSERT INTO ga_refunds(payment_id,amount,reason,request_id,actor_id) VALUES (?,?,?,?,?)", payment, amount, text(p, "reason", 240), requestId(p), actor);
+        db.update("INSERT INTO ga_refunds(payment_id,amount,reason,request_id,actor_id,business_date) VALUES (?,?,?,?,?,?)", payment, amount, text(p, "reason", 240), requestId(p), actor, businessDay());
         paymentState(id, calculate(id, b));
         event(actor, "REFUND_RECORDED", "BOOKING", id);
     }
@@ -372,13 +407,16 @@ final class BillingOperations extends OperationsSupport {
         financialLock();
         long id = id(p, "bookingId");
         var b = open(id);
-        if (!"CHECKED_IN".equals(b.get("booking_status")) || today().isBefore(LocalDate.parse(b.get("check_out").toString()))) throw conflict("Final invoice is available for due departures only");
+        if (!"CHECKED_IN".equals(b.get("booking_status"))) throw conflict("Only a checked-in guest can be invoiced");
+        // The invoice closes the bill for good, so leaving before the booked date has to be stated.
+        boolean early = earlyDeparture(b);
+        if (early && !"true".equals(p.get("earlyDeparture"))) throw conflict("This guest is booked until " + b.get("check_out") + ". Confirm the early departure to issue the invoice now.");
         var f = calculate(id, b);
         if (f.due().signum() != 0) throw conflict("Settle outstanding or excess balance before finalizing");
         if (setting("hotel_address").isBlank()) throw conflict("Configure hotel address first");
-        db.update("INSERT INTO ga_invoices(booking_id,snapshot,total,actor_id) VALUES (?,?,?,?)", id, snapshot(id, b, f), f.total(), actor);
+        db.update("INSERT INTO ga_invoices(booking_id,snapshot,total,actor_id,business_date) VALUES (?,?,?,?,?)", id, snapshot(id, b, f), f.total(), actor, businessDay());
         db.update("UPDATE bookings SET payment_status='PAID' WHERE booking_id=?", id);
-        event(actor, "INVOICE_ISSUED", "BOOKING", id);
+        event(actor, early ? "EARLY_INVOICE_ISSUED" : "INVOICE_ISSUED", "BOOKING", id);
     }
 
     void serviceSave(Map<String, String> p, long actor) {

@@ -1,0 +1,244 @@
+/* The staff billing pages. Built on workspace.css tokens and the front desk and rooms parts; everything is scoped to .bl. */
+.bl .is-busy { opacity: .65; transition: opacity var(--quick); }
+.bl .ws-problem { margin-bottom: 14px; }
+.bl-search { flex-basis: 300px; }
+.bl .fd-filter.bl-search { max-width: 460px; }
+.bl-quiet { color: var(--muted); line-height: 1.4; }
+.bl .fd-refresh:disabled { opacity: .7; }
+
+/* ---- Money lines ---- */
+.bl-figures { display: grid; font-variant-numeric: tabular-nums; }
+.bl-figures > div { display: flex; align-items: baseline; justify-content: space-between; gap: 18px; padding: 6px 0; }
+.bl-figures dt { color: var(--muted); }
+.bl-figures dd { font-weight: 550; text-align: right; white-space: nowrap; }
+.bl-figures .is-total { margin-top: 5px; padding-top: 11px; border-top: 1px solid var(--border); }
+.bl-figures .is-total > * { color: var(--text); font-weight: 650; }
+.bl-figures :is(.is-balance, .is-clear) { padding: 12px 0; border-block: 1px solid var(--gold-line); }
+.bl-figures :is(.is-balance, .is-clear) dt { color: var(--text); font-weight: 600; }
+.bl-figures :is(.is-balance, .is-clear) dd { font-size: 1.45rem; font-weight: 700; line-height: 1.2; }
+.bl-figures .is-clear dd { color: var(--success-text); }
+
+/* ---- Register: each bill is a slip with a torn-off stub ---- */
+.bl-register { container-type: inline-size; min-width: 0; }
+.bl-register > ul { display: grid; gap: 8px; }
+.bl-bill {
+  --stub: 118px;
+  position: relative; display: grid; grid-template-columns: calc(var(--stub) - 18px) minmax(0, 1fr) auto minmax(112px, auto); align-items: center; gap: 4px 20px; width: 100%; min-height: 64px; padding: 9px 18px;
+  border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); text-align: left; line-height: 1.35; font-variant-numeric: tabular-nums;
+  transition: border-color var(--quick), background-color var(--smooth);
+}
+.bl-bill::before { content: ''; position: absolute; inset: 8px auto 8px var(--stub); border-left: 1.5px dashed var(--gold-line); }
+.bl-bill::after { content: ''; position: absolute; top: -1px; bottom: -1px; left: calc(var(--stub) - 5px); width: 12px; background: radial-gradient(circle at 50% 0, var(--canvas) 5px, var(--edge, var(--border)) 5px 6px, #0000 6.500px), radial-gradient(circle at 50% 100%, var(--canvas) 5px, var(--edge, var(--border)) 5px 6px, #0000 6.500px); }
+.bl-bill:hover, .bl-invoice:hover { --edge: var(--gold); border-color: var(--gold); }
+.bl-bill.is-on, .bl-invoice.is-on { --edge: var(--gold); border-color: var(--gold); background: linear-gradient(90deg, var(--band), var(--subtle)); box-shadow: inset 0 0 0 1px var(--gold); }
+.bl-stub { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.bl-stub b { font-size: 1.08rem; font-weight: 650; }
+.bl-stub span, .bl-bill-guest > span, .bl-bill-sum small { color: var(--muted); }
+.bl-bill-guest { display: grid; min-width: 0; padding-left: 4px; }
+.bl-bill-guest strong { font-size: 1.08rem; font-weight: 600; overflow-wrap: anywhere; }
+.bl-bill .fd-chips { justify-content: flex-end; }
+.bl-bill-sum { display: grid; justify-items: end; text-align: right; }
+.bl-bill-sum b { font-size: 1.12rem; font-weight: 650; white-space: nowrap; }
+.bl-bill-sum small { font-size: .9rem; white-space: nowrap; }
+@container (max-width: 700px) {
+  .bl-bill { grid-template-columns: calc(var(--stub) - 18px) minmax(0, 1fr) auto; }
+  .bl-bill .fd-chips { grid-column: 2 / 4; grid-row: 2; justify-content: flex-start; padding-left: 4px; }
+  .bl-stub { grid-row: 1 / 3; align-self: center; }
+}
+@container (max-width: 440px) {
+  .bl-bill { --stub: 88px; gap: 4px 14px; padding-inline: 12px; }
+  .bl-bill { grid-template-columns: calc(var(--stub) - 12px) minmax(0, 1fr); }
+  .bl-bill .fd-chips { grid-column: 2; }
+  .bl-stub { grid-row: 1 / 4; }
+  .bl-bill-sum { grid-column: 2; grid-row: 3; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-start; gap: 0 8px; padding-left: 4px; }
+}
+.bl .gs-pager { margin-top: 10px; padding-left: 4px; }
+
+/* ---- Papers ---- */
+.bl .ws-emblem { color: var(--gold); }
+.bl-statement, .bl-paper { position: relative; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); box-shadow: 0 1px 2px rgba(70, 52, 18, .06), 0 20px 34px -26px rgba(11, 32, 53, .55); }
+.bl-statement { display: grid; gap: 12px; padding: 26px 26px 28px; }
+.bl-statement > :not(.fd-paper-line) { position: relative; }
+.bl-statement header { display: grid; justify-items: center; gap: 4px; text-align: center; }
+.bl-statement .ws-emblem { width: 50px; color: var(--brand); }
+:root:not([data-theme='dark']) .bl :is(.bl-statement, .bl-paper) .ws-emblem { color: var(--action); }
+.bl-statement h2 { margin-top: 4px; font: 600 1.55rem/1.2 var(--serif); }
+.bl-statement header p { font-weight: 550; overflow-wrap: anywhere; }
+.bl-statement header small { display: block; color: var(--muted); font-size: .98rem; font-weight: 400; }
+.bl-statement > .fd-chips { justify-content: center; }
+.bl-statement .rm-actions .gx-btn { flex: 1 1 138px; min-height: 46px; padding-inline: 8px; white-space: nowrap; }
+
+/* ---- Guest and stay ---- */
+.bl-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 18px; padding: 11px 20px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
+.bl-strip > div { flex: 1 1 280px; min-width: 0; }
+.bl-strip h2 { font-size: 1.2rem; line-height: 1.3; overflow-wrap: anywhere; }
+.bl-strip p { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.bl-strip p .gx-link { min-height: 0; padding: 0; }
+
+/* ---- Folio and terminal ---- */
+.bl-settle { display: grid; grid-template-columns: minmax(0, 1fr) clamp(330px, 35%, 420px); align-items: start; gap: 22px; }
+.bl-paper { padding: 24px 30px 28px; }
+.bl-paper > header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding-bottom: 16px; border-bottom: 1px solid var(--gold-line); }
+.bl-paper > header > div { flex: 1 1 150px; min-width: 0; }
+.bl-paper > header .ws-emblem { width: 40px; }
+.bl-paper > header p { color: var(--muted); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.bl-paper h2 { font: 600 1.6rem/1.2 var(--serif); }
+.bl-paper h3 { font-size: 1.12rem; font-weight: 600; }
+.bl-paper > .bl-quiet, .bl-paper > .rm-note { margin-top: 12px; }
+.bl-lines { margin-bottom: 8px; padding: 4px 0; border-bottom: 1px solid var(--border); }
+.bl-lines li { display: flex; align-items: baseline; justify-content: space-between; gap: 20px; padding: 11px 0; font-variant-numeric: tabular-nums; }
+.bl-lines li + li { border-top: 1px solid var(--border); }
+.bl-lines li > span { min-width: 0; }
+.bl-lines b { font-weight: 550; overflow-wrap: anywhere; }
+.bl-lines li > b { white-space: nowrap; }
+.bl-lines small { display: block; color: var(--muted); font-size: .96rem; }
+.bl-paper .bl-figures + .bl-figures { margin-top: 6px; }
+
+.bl-journey { margin-top: 24px; }
+.bl-journey ol { display: grid; margin-top: 12px; }
+.bl-journey li { position: relative; display: grid; grid-template-columns: 158px 28px minmax(0, 1fr); gap: 0 14px; padding-bottom: 18px; line-height: 1.4; }
+.bl-journey li:last-child { padding-bottom: 0; }
+.bl-journey li:not(:last-child)::before { content: ''; position: absolute; top: 26px; bottom: -2px; left: 185px; width: 1px; background: var(--gold-line); }
+.bl-journey time { padding-top: 3px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.bl-dot { display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--gold); border-radius: 50%; background: var(--band); color: var(--gold-ink); }
+.is-done .bl-dot { border-color: var(--available); background: var(--available-tint); color: var(--success-text); }
+.bl-journey b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.bl-journey li > div { min-width: 0; padding-top: 2px; }
+.bl-journey small { display: block; color: var(--muted); font-size: .96rem; }
+.bl-ref { display: block; overflow-wrap: anywhere; }
+.bl-journey .bl-refund { display: flex; align-items: center; gap: 6px; color: var(--warning-text); }
+.bl-copy { margin-top: 20px; }
+.bl-copy summary { min-height: 40px; padding: 8px 0; color: var(--brand); font-weight: 550; cursor: pointer; }
+.bl-copy pre, .bl-text { padding: 16px; border-radius: var(--radius-s); background: var(--subtle); color: var(--text); font: .92rem/1.6 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.bl-terminal { position: sticky; top: calc(var(--pms-top-h, 64px) + 14px); overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); background: var(--subtle); box-shadow: 0 1px 2px rgba(70, 52, 18, .06), 0 20px 34px -24px rgba(11, 32, 53, .6); }
+.bl-balance { padding: 22px 24px 18px; border-bottom: 2px solid var(--gold); background: linear-gradient(120deg, var(--nav), var(--nav-2) 60%, var(--nav-lift)); color: #fff; font-variant-numeric: tabular-nums; }
+.bl-balance > p { font-weight: 550; }
+.bl-balance > strong { display: block; margin: 2px 0 12px; color: var(--champagne); font-size: clamp(1.9rem, 2.7vw, 2.5rem); font-weight: 700; line-height: 1.15; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.bl-balance dl { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 20px; margin-bottom: 12px; }
+.bl-balance dl div { display: flex; gap: 7px; }
+.bl-balance dt, .bl-balance small { color: var(--nav-text); }
+.bl-balance dd { font-weight: 650; }
+.bl-progress { display: block; height: 8px; margin-bottom: 6px; border-radius: 4px; background: rgba(255, 255, 255, .2); overflow: hidden; }
+.bl-progress i { display: block; height: 100%; border-radius: 4px; background: var(--champagne); transition: width var(--smooth); }
+.bl-desk { display: grid; gap: 12px; padding: 20px 24px 24px; }
+.bl-desk .ws-problem { margin: 0; }
+.bl-desk .gx-btn { width: 100%; min-height: 48px; }
+.bl-settled { display: flex; align-items: center; justify-content: center; gap: 9px; padding: 12px; border-radius: var(--radius-s); background: var(--available-tint); color: var(--success-text); font-weight: 600; }
+.bl-pay { display: grid; gap: 14px; }
+.bl-amount > span:first-child, .bl-pay legend, .bl-pay .gx-field > span { display: block; margin-bottom: 5px; padding: 0; color: var(--text); font-size: 1rem; font-weight: 550; }
+.bl-amount > span:last-child { display: flex; align-items: center; gap: 4px; padding-left: 14px; border: 1px solid var(--border-strong); border-radius: var(--radius-s); background: var(--surface); }
+.bl-amount > span:last-child:focus-within { border-color: var(--gold); box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 26%, transparent); }
+.bl-amount i { color: var(--muted); font-size: 1.25rem; font-style: normal; }
+.bl .bl-amount input { min-width: 0; min-height: 50px; padding: 0 12px 0 4px; border: 0; background: transparent; outline: none; font-size: 1.3rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.bl-pay fieldset { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 7px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.bl-pay fieldset label { position: relative; grid-column: span 2; display: grid; place-items: center; min-height: 44px; padding: 4px 5px; border: 1px solid var(--border-strong); border-radius: var(--radius-s); background: var(--surface); font-size: .98rem; line-height: 1.2; text-align: center; cursor: pointer; transition: border-color var(--quick), background-color var(--quick); }
+.bl-pay fieldset label:nth-of-type(-n+2) { grid-column: span 3; }
+.bl-pay fieldset label:hover { border-color: var(--gold); }
+.bl-pay fieldset input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer; }
+.bl-pay fieldset label:has(:checked) { border-color: var(--gold); background: var(--band); box-shadow: inset 0 0 0 1px var(--gold); font-weight: 650; }
+.bl-pay fieldset label:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.bl .bl-pay .gx-field input { min-height: 44px; font-size: .98rem; text-overflow: ellipsis; }
+
+.bl-start { display: grid; justify-items: center; gap: 12px; padding-block: 44px; text-align: center; }
+.bl-start .ws-emblem { width: 56px; }
+.bl-start h3 { font: 600 1.55rem/1.2 var(--serif); }
+
+/* ---- Whose bill ---- */
+.bl-picker { display: grid; gap: 14px; max-width: 860px; margin-inline: auto; padding-top: 10px; }
+.bl-picker h2 { font: 600 1.5rem/1.2 var(--serif); }
+.bl .bl-picker .fd-filter { max-width: none; min-height: 50px; }
+.bl-picker ul { display: grid; gap: 8px; }
+.bl-picker .rm-row { grid-template-columns: auto minmax(0, 1fr) auto; }
+.bl-picker .rm-row small { display: block; color: var(--muted); font-size: .98rem; }
+
+/* ---- Invoice studio ---- */
+.bl-studio { display: grid; grid-template-columns: clamp(290px, 28%, 370px) minmax(0, 1fr); align-items: start; gap: 22px; }
+.bl-archive { min-width: 0; }
+.bl-archive > ul { display: grid; gap: 7px; }
+.bl-invoice { display: flex; gap: 11px; width: 100%; padding: 11px 14px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); text-align: left; line-height: 1.35; font-variant-numeric: tabular-nums; transition: border-color var(--quick), background-color var(--smooth); }
+.bl-invoice > svg { flex: none; margin-top: 2px; color: var(--gold-ink); }
+.bl-invoice > span { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 10px; }
+.bl-invoice :is(strong, b) { font-weight: 650; }
+.bl-invoice b { text-align: right; }
+.bl-invoice > span > span:not(.ws-chip) { min-width: 0; overflow-wrap: anywhere; }
+.bl-invoice .ws-chip { justify-self: end; align-self: start; }
+.bl-invoice small { grid-column: 1 / -1; color: var(--muted); font-size: .95rem; }
+.bl-viewer { display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
+.bl-viewer > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 18px; padding: 10px 12px 10px 20px; border-bottom: 1px solid var(--gold-line); }
+.bl-viewer h2 { font: 600 1.3rem/1.25 var(--serif); font-feature-settings: 'lnum'; }
+.bl-viewer header p { color: var(--muted); font-size: .96rem; }
+.bl-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.bl-tools .icon-button { width: 40px; height: 40px; border-radius: var(--radius-s); }
+.bl-tools .icon-button:disabled { opacity: .35; }
+.bl-tools .icon-button[aria-pressed='true'] { background: var(--band); box-shadow: inset 0 0 0 1px var(--gold); }
+.bl-canvas { --desk: #E9E4D8; flex: 1; height: max(520px, calc(100dvh - 330px)); padding: 26px; background: var(--desk); overflow: auto; }
+:root[data-theme='dark'] .bl-canvas { --desk: #071320; }
+.bl-canvas:focus-visible { outline-offset: -3px; }
+.bl-pages { display: grid; gap: 22px; width: calc(min(100%, 780px) * var(--zoom)); margin-inline: auto; }
+.bl-pages :is(img, .bl-page-wait) { display: block; width: 100%; height: auto; aspect-ratio: 1240 / 1754; background-color: #fff; box-shadow: 0 1px 3px rgba(30, 24, 10, .2), 0 14px 30px -18px rgba(30, 24, 10, .6); }
+.bl-canvas .bl-text { max-width: 860px; margin: 0 auto; padding: 26px; background: var(--surface); }
+
+/* ---- Sizes ---- */
+@media (min-width: 1101px) { .bl-studio .fd-pane { position: static; max-height: none; overflow: visible; } }
+@media (min-width: 1101px) and (max-width: 1340px) {
+  .bl-settle { gap: 18px; grid-template-columns: minmax(0, 1fr) 340px; }
+  .bl-paper { padding-inline: 24px; }
+  .bl-journey li { grid-template-columns: 28px minmax(0, 1fr); }
+  .bl-journey time { grid-column: 2; grid-row: 1; }
+  .bl-journey .bl-dot { grid-row: 1 / 3; }
+  .bl-journey li:not(:last-child)::before { left: 13px; }
+}
+@media (max-width: 1100px) {
+  .bl-studio { grid-template-columns: minmax(0, 1fr); }
+  .bl-studio .fd-pane.is-open { width: min(100%, 860px); padding: 0; }
+  .bl-studio .fd-pane.is-open > div { height: 100%; }
+  .bl-viewer { height: 100%; border: 0; border-radius: 0; }
+  .bl-viewer > header { padding-right: 70px; }
+  .bl-canvas { height: auto; min-height: 0; }
+  .bl-archive > ul { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+  .bl-invoice { height: 100%; }
+  .bl-settle { grid-template-columns: minmax(0, 1fr) 330px; gap: 16px; }
+  .bl-paper { padding: 20px 20px 24px; }
+  .bl-journey li { grid-template-columns: 28px minmax(0, 1fr); }
+  .bl-journey time { grid-column: 2; grid-row: 1; }
+  .bl-journey .bl-dot { grid-row: 1 / 3; }
+  .bl-journey li:not(:last-child)::before { left: 13px; }
+}
+@media (max-width: 940px) {
+  /* What is owed, and paying it, comes before the itemised paper. */
+  .bl-settle { grid-template-columns: minmax(0, 1fr); }
+  .bl-terminal { position: static; order: -1; }
+}
+@media (max-width: 760px) {
+  .bl-search { flex-basis: 100%; }
+  .bl .fd-filter.bl-search { max-width: none; }
+  .bl-strip { padding: 12px 14px; }
+  .bl-strip > div { flex-basis: calc(100% - 70px); }
+  .bl-paper { padding: 18px 16px 22px; }
+  .bl-balance { padding: 18px 18px 16px; }
+  .bl-desk { padding: 18px 18px 20px; }
+  .bl-picker .rm-row { grid-template-columns: auto minmax(0, 1fr); }
+  .bl-picker .rm-row .fd-chips { grid-column: 2; }
+  .bl-viewer > header { padding: 12px 14px; }
+  .bl-viewer > header > div:first-child { padding-right: 56px; }
+  .bl-tools { width: 100%; }
+  .bl-tools .gx-btn { flex: 1 1 auto; min-height: 44px; padding-inline: 10px; }
+  .bl-tools .icon-button { width: 44px; height: 44px; }
+  .bl-canvas { padding: 14px; }
+}
+
+/* ---- Print: the invoice pages and nothing else ---- */
+@page bl-invoice { size: A4; margin: 0; }
+@media print {
+  body.bl-printing { background: #fff; }
+  body.bl-printing * { visibility: hidden; }
+  body.bl-printing :is(.skip-link, .pms-nav, .pms-top, .pms-tabbar, .bl > :not(#bl-view), .bl .fd-tools, .bl-archive, .bl-viewer > header, .fd-scrim, .fd-pane-close) { display: none !important; }
+  body.bl-printing :is(#root, .pms-shell, .pms-content, .pms-main, .bl, #bl-view, .bl-studio, .fd-pane, .fd-pane > div, .bl-viewer, .bl-canvas) {
+    position: static !important; display: block !important; width: auto !important; height: auto !important; min-height: 0 !important; max-height: none !important; margin: 0 !important; padding: 0 !important; border: 0 !important;
+    background: #fff !important; box-shadow: none !important; overflow: visible !important; opacity: 1 !important; transform: none !important;
+  }
+  body.bl-printing .bl-pages { display: block; width: 100%; page: bl-invoice; }
+  body.bl-printing .bl-pages img { visibility: visible; width: 100%; height: 296mm; object-fit: contain; box-shadow: none; break-after: page; break-inside: avoid; } /* A hair under A4, or every page spills a blank one. */
+  body.bl-printing .bl-pages img:last-child { break-after: auto; }
+}

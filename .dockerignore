@@ -3,7 +3,7 @@
 .env.*
 **/target
 web
-desktop/src
+desktop
 docs
 *.db
 *.db-*

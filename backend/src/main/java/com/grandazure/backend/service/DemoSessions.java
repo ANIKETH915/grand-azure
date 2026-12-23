@@ -1,9 +1,6 @@
 package com.grandazure.backend.service;
 
 import com.grandazure.backend.security.AuthConfiguration;
-import java.net.InetAddress;
-import java.nio.charset.StandardCharsets;
-import java.security.GeneralSecurityException;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -11,7 +8,6 @@ import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Function;
-import javax.crypto.Mac;
 import javax.crypto.SecretKey;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -73,23 +69,8 @@ public class DemoSessions {
         return new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,"Demo capacity reached. Try again later.");
     }
 
-    // Never trust arbitrary X-Forwarded-For supplied by the visitor. When deployed
-    // behind a proxy, configure only trusted proxy forwarding at the server.
-    private byte[] clientKey(String address) {
-        String normalized="unknown";
-        if(address!=null && address.length()<=64 && (address.matches("[0-9.]+") || (address.contains(":") && address.matches("[0-9a-fA-F:.]+")))) {
-            try { normalized=InetAddress.getByName(address).getHostAddress(); }
-            catch(java.net.UnknownHostException ignored) { /* one shared fallback bucket */ }
-        }
-        try {
-            Mac mac=Mac.getInstance("HmacSHA256");
-            mac.init(key);
-            return mac.doFinal(("grandazure-demo-client:v1:"+normalized).getBytes(StandardCharsets.UTF_8));
-        } catch(GeneralSecurityException ex) { throw new IllegalStateException("Demo client key unavailable"); }
-    }
     private void timeouts() {
-        jdbc.execute("SET LOCAL lock_timeout = '5s'");
-        jdbc.execute("SET LOCAL statement_timeout = '30s'");
+        jdbc.queryForObject("SELECT set_config('lock_timeout','5s',true)||set_config('statement_timeout','30s',true)",String.class);
     }
     private UUID workspaceId(Jwt jwt) {
         if(!enabled() || jwt==null || !AuthConfiguration.isDemoSubject(jwt.getSubject())
@@ -111,10 +92,42 @@ public class DemoSessions {
         return info;
     }
 
+    private List<Integer> freeSlot() {
+        return jdbc.queryForList("""
+                SELECT s FROM generate_series(1,20) AS g(s)
+                WHERE NOT EXISTS(SELECT 1 FROM grandazure_demo.workspaces w WHERE w.global_slot=g.s)
+                ORDER BY s LIMIT 1
+                """,Integer.class);
+    }
+    private List<Integer> freeSlot(byte[] client) {
+        return jdbc.queryForList("""
+                SELECT s FROM generate_series(1,2) AS g(s)
+                WHERE NOT EXISTS(SELECT 1 FROM grandazure_demo.workspaces w WHERE w.client_key=? AND w.client_slot=g.s)
+                ORDER BY s LIMIT 1
+                """,Integer.class,client);
+    }
+    private List<UUID> expired() {
+        return jdbc.queryForList("""
+                SELECT workspace_id FROM grandazure_demo.workspaces
+                WHERE expires_at<=clock_timestamp() ORDER BY expires_at LIMIT 20
+                """,UUID.class);
+    }
+    /** Inside a transaction. A workspace that someone else is deleting right now is left to them. */
+    private void release(List<UUID> ended) {
+        for(UUID id:ended) {
+            List<UUID> locked=jdbc.queryForList("""
+                    SELECT workspace_id FROM grandazure_demo.workspaces
+                    WHERE workspace_id=? AND expires_at<=clock_timestamp()
+                    FOR UPDATE SKIP LOCKED
+                    """,UUID.class,id);
+            if(!locked.isEmpty()) jdbc.query("SELECT grandazure_demo.release_workspace(?)",rs -> {},id);
+        }
+    }
+
     public SessionResult start(String role, String remoteAddress) {
         requireEnabled();
         if(!"ADMIN".equals(role) && !"STAFF".equals(role)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-        byte[] client=clientKey(remoteAddress);
+        byte[] client=ClientKeys.of(key,"grandazure-demo-client:v1",remoteAddress);
         return tx.execute(status -> {
             timeouts();
             jdbc.execute("SELECT pg_catalog.pg_advisory_xact_lock("+CREATE_LOCK+")");
@@ -124,16 +137,13 @@ public class DemoSessions {
                     || jdbc.queryForObject("SELECT count(*) FROM grandazure_demo.creation_events WHERE client_key=?",Long.class,client)>=3)
                 throw busy();
 
-            List<Integer> slots=jdbc.queryForList("""
-                    SELECT s FROM generate_series(1,20) AS g(s)
-                    WHERE NOT EXISTS(SELECT 1 FROM grandazure_demo.workspaces w WHERE w.global_slot=g.s)
-                    ORDER BY s LIMIT 1
-                    """,Integer.class);
-            List<Integer> clientSlots=jdbc.queryForList("""
-                    SELECT s FROM generate_series(1,2) AS g(s)
-                    WHERE NOT EXISTS(SELECT 1 FROM grandazure_demo.workspaces w WHERE w.client_key=? AND w.client_slot=g.s)
-                    ORDER BY s LIMIT 1
-                    """,Integer.class,client);
+            List<Integer> slots=freeSlot(), clientSlots=freeSlot(client);
+            if(slots.isEmpty() || clientSlots.isEmpty()) {
+                // After the server has slept, demos that ended meanwhile may still hold the places.
+                release(expired());
+                slots=freeSlot();
+                clientSlots=freeSlot(client);
+            }
             if(slots.isEmpty() || clientSlots.isEmpty()) throw busy();
             UUID id=UUID.randomUUID();
             SessionInfo info=jdbc.queryForObject("""
@@ -148,6 +158,7 @@ public class DemoSessions {
                     .audience(List.of(AuthConfiguration.DEMO_AUDIENCE)).subject("demo:"+id)
                     .issuedAt(info.createdAt()).expiresAt(info.expiresAt()).id(UUID.randomUUID().toString()).build();
             String token=encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(),claims)).getTokenValue();
+            nextExpiry=info.expiresAt().isBefore(nextExpiry)?info.expiresAt():nextExpiry;
             long remaining=Math.max(0,info.expiresAt().getEpochSecond()-Instant.now().getEpochSecond());
             if(remaining==0) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
             return new SessionResult(token,"Bearer",remaining,info);
@@ -190,33 +201,43 @@ public class DemoSessions {
         });
     }
 
-    @Scheduled(initialDelay=1000, fixedDelay=60000)
+    /** When the next demo ends, as far as this server knows. */
+    private volatile Instant nextExpiry=Instant.EPOCH;
+    private volatile Instant lastLook=Instant.EPOCH;
+
+    /**
+     * Asks the database only when a demo has ended, and otherwise twice an hour in case another server
+     * opened one. Asking every minute would keep a database that sleeps when idle awake for nothing.
+     * The first look waits until the start-up work and the first visitors are served.
+     */
+    @Scheduled(initialDelay=45000, fixedDelay=60000)
+    public void reapWhenDue() {
+        Instant now=Instant.now();
+        if(enabled() && (!now.isBefore(nextExpiry) || now.isAfter(lastLook.plusSeconds(1800)))) reapExpired();
+    }
+
     public void reapExpired() {
         // Default-off installs never run recurring demo queries.
         if(!enabled()) return;
         try {
-            List<UUID> expired=jdbc.queryForList("""
-                    SELECT workspace_id FROM grandazure_demo.workspaces
-                    WHERE expires_at<=clock_timestamp() ORDER BY expires_at LIMIT 20
-                    """,UUID.class);
-            for(UUID id:expired) {
+            for(UUID id:expired()) {
                 try {
                     tx.executeWithoutResult(status -> {
                         timeouts();
-                        List<UUID> locked=jdbc.queryForList("""
-                                SELECT workspace_id FROM grandazure_demo.workspaces
-                                WHERE workspace_id=? AND expires_at<=clock_timestamp()
-                                FOR UPDATE SKIP LOCKED
-                                """,UUID.class,id);
-                        if(!locked.isEmpty()) jdbc.query("SELECT grandazure_demo.release_workspace(?)",rs -> {},id);
+                        release(List.of(id));
                     });
                 } catch(RuntimeException ex) {
                     LOG.warn("Expired demo workspace cleanup will be retried; inspect database health and schema dependencies.");
                 }
             }
+            lastLook=Instant.now();
             tx.executeWithoutResult(status -> {
                 timeouts();
+                // Keeps this answer and a demo that starts at the same moment in order.
+                jdbc.execute("SELECT pg_catalog.pg_advisory_xact_lock("+CREATE_LOCK+")");
                 jdbc.update("DELETE FROM grandazure_demo.creation_events WHERE created_at<=clock_timestamp()-INTERVAL '1 minute'");
+                var soonest=jdbc.queryForObject("SELECT min(expires_at) FROM grandazure_demo.workspaces",java.sql.Timestamp.class);
+                nextExpiry=soonest==null?Instant.MAX:soonest.toInstant();
             });
         } catch(RuntimeException ex) {
             LOG.warn("Demo cleanup temporarily unavailable; will retry.");

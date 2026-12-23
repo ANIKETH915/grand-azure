@@ -30,6 +30,7 @@ public class DemoWorkspaceService {
     private final GuestOperations guestOperations;
     private final BookingOperations bookingOperations;
     private final OperationsEngine operationsEngine;
+    private final StaffService staff;
 
     public record SampleRecords(
             String label,
@@ -62,7 +63,8 @@ public class DemoWorkspaceService {
             long openFolios,
             List<StaffService.Audit> recentAudit) {}
 
-    public DemoWorkspaceService(DemoSessions demos, JdbcTemplate jdbc, AuthService auth, ReservationService reservations) {
+    public DemoWorkspaceService(DemoSessions demos, JdbcTemplate jdbc, AuthService auth, ReservationService reservations, StaffService staff) {
+        this.staff = staff;
         this.demos = demos;
         this.jdbc = jdbc;
         this.auth = auth;
@@ -146,8 +148,8 @@ public class DemoWorkspaceService {
             long departuresDue = count("SELECT count(*) FROM bookings WHERE booking_status='CHECKED_IN' AND check_out<=?", today);
             long completedStays = count("SELECT count(*) FROM bookings WHERE booking_status='CHECKED_OUT'");
             long cancelledStays = count("SELECT count(*) FROM bookings WHERE booking_status='CANCELLED'");
-            BigDecimal todayCollections = amount("SELECT COALESCE(sum(amount),0) FROM payments WHERE (payment_date AT TIME ZONE 'Asia/Kolkata')::date=?", today);
-            BigDecimal todayRefunds = amount("SELECT COALESCE(sum(amount),0) FROM ga_refunds WHERE (created_at AT TIME ZONE 'Asia/Kolkata')::date=?", today);
+            BigDecimal todayCollections = amount("SELECT COALESCE(sum(amount),0) FROM payments WHERE COALESCE(business_date,(payment_date AT TIME ZONE 'Asia/Kolkata')::date)=?", today);
+            BigDecimal todayRefunds = amount("SELECT COALESCE(sum(amount),0) FROM ga_refunds WHERE COALESCE(business_date,(created_at AT TIME ZONE 'Asia/Kolkata')::date)=?", today);
             long openFolios = count("SELECT count(*) FROM ga_folios f JOIN bookings b USING(booking_id) WHERE b.booking_status IN ('CONFIRMED','CHECKED_IN') AND NOT EXISTS(SELECT 1 FROM ga_invoices i WHERE i.booking_id=b.booking_id)");
             List<StaffService.Audit> recentAudit = "ADMIN".equals(who.role()) ? queryAudit(8, 0) : List.of();
             return new DashboardSummary(
@@ -164,6 +166,27 @@ public class DemoWorkspaceService {
             if (!"ADMIN".equals(who.role())) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
             return queryAudit(limit, offset);
         });
+    }
+
+    // Accounts made in a demo stay in that demo. Nobody can sign in with them: they have no hotel ID.
+    public List<StaffService.Staff> staff(Jwt jwt, String q, Boolean active, int limit, int offset) {
+        return execute(jwt, actor -> staff.list(actor, q, active, limit, offset));
+    }
+
+    public StaffService.Staff createStaff(Jwt jwt, StaffService.Create in) {
+        return execute(jwt, actor -> staff.create(actor, in));
+    }
+
+    public StaffService.Staff editStaff(Jwt jwt, long id, StaffService.Edit in) {
+        return execute(jwt, actor -> staff.edit(actor, id, in));
+    }
+
+    public StaffService.Staff staffActive(Jwt jwt, long id, StaffService.Active in) {
+        return execute(jwt, actor -> staff.active(actor, id, in));
+    }
+
+    public StaffService.Staff resetStaff(Jwt jwt, long id, StaffService.Reset in) {
+        return execute(jwt, actor -> staff.reset(actor, id, in));
     }
 
     public List<Room> rooms(Jwt jwt, String q, int limit, int offset) {

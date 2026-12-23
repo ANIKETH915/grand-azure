@@ -8,12 +8,18 @@ export const BACKEND_STATES = Object.freeze({
 });
 
 export const MAX_WAIT_MS = 180_000;
-export const RETRY_INTERVAL_MS = 5_000;
+export const FIRST_RETRY_MS = 1_000;
+export const LONGEST_RETRY_MS = 12_000;
 export const REQUEST_TIMEOUT_MS = 12_000;
 
+/** Readiness also asks the database, which may be asleep too. So "ready" means that signing in will work. */
 export function resolveStatusUrl(apiBase = resolveApiBase()) {
-  const base = String(apiBase || "/api/v1").replace(/\/+$/, "");
-  return base + "/status";
+  return String(apiBase || "").replace(/\/+$/, "").replace(/\/api\/v1$/, "") + "/actuator/health/readiness";
+}
+
+/** Waits longer after every failed try, and never exactly as long as other visitors do. */
+export function retryDelay(attempt, random = Math.random()) {
+  return Math.min(LONGEST_RETRY_MS, FIRST_RETRY_MS * 1.7 ** Math.max(0, attempt - 1)) * (0.75 + random / 2);
 }
 
 function isValidStatusPayload(data) {
@@ -21,8 +27,7 @@ function isValidStatusPayload(data) {
     data &&
       typeof data === "object" &&
       !Array.isArray(data) &&
-      String(data.status || "").toUpperCase() === "UP" &&
-      (data.apiVersion === undefined || data.apiVersion === "v1")
+      String(data.status || "").toUpperCase() === "UP"
   );
 }
 
@@ -37,7 +42,8 @@ export function createBackendHealthMonitor({
   setTimer = (fn, ms) => globalThis.setTimeout(fn, ms),
   clearTimer = (id) => globalThis.clearTimeout(id),
   maxWaitMs = MAX_WAIT_MS,
-  retryIntervalMs = RETRY_INTERVAL_MS,
+  delayFor = retryDelay,
+  isOffline = () => globalThis.navigator?.onLine === false,
   requestTimeoutMs = REQUEST_TIMEOUT_MS,
 } = {}) {
   let state = BACKEND_STATES.CHECKING;
@@ -122,8 +128,9 @@ export function createBackendHealthMonitor({
   function scheduleNextAttempt(reason, gen) {
     if (gen !== generation) return;
     const remaining = deadlineAt - now();
-    if (remaining <= 0) {
-      transitionUnavailable("This is taking longer than expected.", true);
+    // Without a network the server isn't starting; it just can't be reached.
+    if (remaining <= 0 || isOffline()) {
+      transitionUnavailable(remaining <= 0 ? "This is taking longer than expected." : "This device is offline.", remaining <= 0);
       return;
     }
     state = BACKEND_STATES.WAKING;
@@ -131,7 +138,7 @@ export function createBackendHealthMonitor({
     lastError = reason || null;
     emit();
 
-    const delay = Math.min(retryIntervalMs, remaining);
+    const delay = Math.min(delayFor(attempts), remaining);
     clearRetryTimer();
     retryTimer = setTimer(() => {
       retryTimer = null;

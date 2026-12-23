@@ -31,15 +31,10 @@ final class ReportingOperations extends OperationsSupport {
         long openCount = db.queryForObject("SELECT count(*) FROM ga_folios f JOIN bookings b USING(booking_id) WHERE b.booking_status IN ('CONFIRMED','CHECKED_IN') AND NOT EXISTS(SELECT 1 FROM ga_invoices i WHERE i.booking_id=b.booking_id)", Long.class);
         summary.put("open_folios", openCount);
         if (openCount <= 500) {
-            BigDecimal outstanding = ZERO;
-            for (var row : db.queryForList("SELECT b.booking_id FROM ga_folios f JOIN bookings b USING(booking_id) WHERE b.booking_status IN ('CONFIRMED','CHECKED_IN') AND NOT EXISTS(SELECT 1 FROM ga_invoices i WHERE i.booking_id=b.booking_id)")) {
-                long id = ((Number) row.get("booking_id")).longValue();
-                outstanding = outstanding.add(billing.calculate(id, billing.booking(id, false)).due().max(ZERO));
-            }
-            summary.put("open_folio_balance", outstanding);
+            summary.put("open_folio_balance", billing.openBalance());
         } else summary.put("balance_scope", "More than 500 open folios; balance not aggregated");
         LocalDate exclusive = to.plusDays(1);
-        Map<String, Object> stay = one("SELECT COALESCE(sum(GREATEST(0,LEAST(check_out,?)-GREATEST(check_in,?))),0) AS nights,COALESCE(sum(nightly_rate*GREATEST(0,LEAST(check_out,?)-GREATEST(check_in,?))),0) AS room_value FROM bookings WHERE booking_status IN ('CHECKED_IN','CHECKED_OUT') AND check_in<? AND check_out>?", exclusive, from, exclusive, from, exclusive, from);
+        Map<String, Object> stay = one("SELECT COALESCE(sum(GREATEST(0,LEAST(room_held_until,?)-GREATEST(check_in,?))),0) AS nights,COALESCE(sum(nightly_rate*GREATEST(0,LEAST(room_held_until,?)-GREATEST(check_in,?))),0) AS room_value FROM bookings WHERE booking_status IN ('CHECKED_IN','CHECKED_OUT') AND check_in<? AND room_held_until>?", exclusive, from, exclusive, from, exclusive, from);
         BigDecimal occupied = num(stay, "nights"), roomValue = num(stay, "room_value");
         summary.put("recorded_stay_nights", occupied);
         if (occupied.signum()> 0) summary.put("room_rate_per_stay_night", roomValue.divide(occupied, 2, HALF_UP));
@@ -53,7 +48,8 @@ final class ReportingOperations extends OperationsSupport {
 
     List<Map<String, Object>> closing(int limit, int offset) {
         var out = new ArrayList<Map<String, Object>>();
-        out.addAll(analytics(Map.of("from", today().toString(), "to", today().toString())));
+        String day = businessDay().toString();
+        out.addAll(analytics(Map.of("from", day, "to", day)));
         out.addAll(db.queryForList("SELECT * FROM ga_closings ORDER BY business_date DESC LIMIT ? OFFSET ?", limit, offset));
         return out;
     }
@@ -64,9 +60,11 @@ final class ReportingOperations extends OperationsSupport {
 
     void closeDay(Map<String, String> p, long actor) {
         financialLock();
-        BigDecimal received = sum("SELECT COALESCE(sum(amount),0) FROM payments WHERE " + PAYMENT_DAY + "=?", today()), refunded = sum("SELECT COALESCE(sum(amount),0) FROM ga_refunds WHERE " + REFUND_DAY + "=?", today()), counted = decimal(p, "counted", new BigDecimal("-9999999999.99"), new BigDecimal("9999999999.99")), billed = sum("SELECT COALESCE(sum(total),0) FROM ga_invoices WHERE " + INVOICE_DAY + "=?", today());
+        LocalDate day = businessDay();
+        if (day.isAfter(today())) throw conflict("Today is already closed. " + day + " can be closed when that day comes.");
+        BigDecimal received = sum("SELECT COALESCE(sum(amount),0) FROM payments WHERE " + PAYMENT_DAY + "=?", day), refunded = sum("SELECT COALESCE(sum(amount),0) FROM ga_refunds WHERE " + REFUND_DAY + "=?", day), counted = decimal(p, "counted", new BigDecimal("-9999999999.99"), new BigDecimal("9999999999.99")), billed = sum("SELECT COALESCE(sum(total),0) FROM ga_invoices WHERE " + INVOICE_DAY + "=?", day);
         if (received.subtract(refunded).compareTo(counted) != 0) throw conflict("Counted net payments do not reconcile");
-        db.update("INSERT INTO ga_closings(business_date,collected,refunded,counted,invoice_total,notes,actor_id) VALUES (?,?,?,?,?,?,?)", today(), received, refunded, counted, billed, text(p, "notes", 240), actor);
-        event(actor, "FINANCIAL_DAY_CLOSED", "CLOSING", today().toEpochDay());
+        db.update("INSERT INTO ga_closings(business_date,collected,refunded,counted,invoice_total,notes,actor_id) VALUES (?,?,?,?,?,?,?)", day, received, refunded, counted, billed, text(p, "notes", 240), actor);
+        event(actor, "FINANCIAL_DAY_CLOSED", "CLOSING", day.toEpochDay());
     }
 }

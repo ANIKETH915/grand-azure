@@ -18,17 +18,20 @@ final class PricingOperations extends OperationsSupport {
         LocalDate day = date(p, "date");
         if (day.isBefore(today()) || day.isAfter(today().plusYears(2))) throw bad("Invalid pricing date");
         var rows = db.queryForList("SELECT r.room_id,r.room_number,r.room_type,r.price, (SELECT count(*) FROM rooms x WHERE x.room_type=r.room_type AND x.status<>'MAINTENANCE') AS inventory, (SELECT count(DISTINCT b.room_id) FROM bookings b JOIN rooms x USING(room_id) WHERE x.room_type=r.room_type AND x.status<>'MAINTENANCE' AND b.booking_status IN ('CONFIRMED','CHECKED_IN') AND b.check_in<=? AND b.check_out>?) AS booked FROM rooms r WHERE status<>'MAINTENANCE' ORDER BY r.room_id LIMIT ? OFFSET ?", day, day, limit, offset);
+        // The newest active rule for each room type, read once instead of once per room.
+        var rules = new HashMap<Object, Map<String, Object>>();
+        for (var rule : db.queryForList("SELECT DISTINCT ON (room_type) * FROM ga_pricing_rules WHERE active AND start_date<=? AND end_date>=? ORDER BY room_type,id DESC", day, day)) rules.put(rule.get("room_type"), rule);
         var result = new ArrayList<Map<String, Object>>();
         for (var row : rows) {
             var r = new LinkedHashMap<>(row);
             BigDecimal occ = num(r, "inventory").signum() == 0 ? ZERO : num(r, "booked").multiply(HUNDRED).divide(num(r, "inventory"), 2, HALF_UP);
             int adj = occ.compareTo(new BigDecimal("90")) >= 0 ? 35 : occ.compareTo(new BigDecimal("75")) >= 0 ? 20 : occ.compareTo(new BigDecimal("30"))<0 ? -10 : 0;
             if (day.getDayOfWeek() == DayOfWeek.FRIDAY || day.getDayOfWeek() == DayOfWeek.SATURDAY) adj += 10;
-            var rules = db.queryForList("SELECT * FROM ga_pricing_rules WHERE active AND room_type=? AND start_date<=? AND end_date>=? ORDER BY id DESC LIMIT 1", r.get("room_type"), day, day);
+            var rule = rules.get(r.get("room_type"));
             BigDecimal adjustment = BigDecimal.valueOf(adj), base = num(r, "price");
-            if (!rules.isEmpty()) adjustment = adjustment.add(num(rules.get(0), "adjustment"));
+            if (rule != null) adjustment = adjustment.add(num(rule, "adjustment"));
             BigDecimal recommended = base.multiply(HUNDRED.add(adjustment)).divide(HUNDRED, 2, HALF_UP).max(new BigDecimal("0.01")).min(new BigDecimal("9999999999.99"));
-            if (!rules.isEmpty()) recommended = recommended.max(num(rules.get(0), "min_rate")).min(num(rules.get(0), "max_rate"));
+            if (rule != null) recommended = recommended.max(num(rule, "min_rate")).min(num(rule, "max_rate"));
             r.put("occupancy_pct", occ);
             r.put("adjustment_pct", adjustment);
             r.put("recommended", recommended);

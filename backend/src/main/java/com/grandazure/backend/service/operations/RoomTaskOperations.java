@@ -22,7 +22,7 @@ final class RoomTaskOperations extends OperationsSupport {
     List<Map<String, Object>> calendar(Map<String, String> p, int limit, int offset) {
         LocalDate start = date(p, "from"), end = date(p, "to");
         if (!end.isAfter(start) || end.isAfter(start.plusDays(31))) throw bad("Calendar range 1–31 days");
-        return db.queryForList("SELECT b.booking_id,r.room_number,c.full_name AS guest,b.check_in,b.check_out,b.booking_status FROM bookings b JOIN rooms r USING(room_id) JOIN customers c USING(customer_id) WHERE b.check_in<? AND b.check_out>? AND b.booking_status<>'CANCELLED' ORDER BY r.room_number,b.check_in LIMIT ? OFFSET ?", end, start, limit, offset);
+        return db.queryForList("SELECT b.booking_id,r.room_number,c.full_name AS guest,b.check_in,b.check_out,b.room_held_until,b.booking_status FROM bookings b JOIN rooms r USING(room_id) JOIN customers c USING(customer_id) WHERE b.check_in<? AND GREATEST(b.room_held_until,b.check_in+1)>? AND b.booking_status<>'CANCELLED' ORDER BY r.room_number,b.check_in LIMIT ? OFFSET ?", end, start, limit, offset);
     }
 
     void taskCreate(Map<String, String> p, long actor) {

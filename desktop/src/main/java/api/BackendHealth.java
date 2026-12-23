@@ -41,13 +41,14 @@ public final class BackendHealth implements AutoCloseable {
     }
 
     public static final long MAX_WAIT_MS = 180_000L;
-    public static final long RETRY_INTERVAL_MS = 5_000L;
+    public static final long FIRST_RETRY_MS = 1_000L;
+    public static final long LONGEST_RETRY_MS = 12_000L;
     public static final long REQUEST_TIMEOUT_MS = 12_000L;
 
     private final URI healthUri;
     private final HttpClient http;
     private final long maxWaitMs;
-    private final long retryIntervalMs;
+    private final long firstRetryMs;
     private final long requestTimeoutMs;
     private final LongSupplier clockMs;
     private final ScheduledExecutorService scheduler;
@@ -67,10 +68,10 @@ public final class BackendHealth implements AutoCloseable {
     private CompletableFuture<HttpResponse<byte[]>> activeRequest;
 
     public BackendHealth(URI healthUri) {
-        this(healthUri, MAX_WAIT_MS, RETRY_INTERVAL_MS, REQUEST_TIMEOUT_MS, System::currentTimeMillis);
+        this(healthUri, MAX_WAIT_MS, FIRST_RETRY_MS, REQUEST_TIMEOUT_MS, System::currentTimeMillis);
     }
 
-    public BackendHealth(URI healthUri, long maxWaitMs, long retryIntervalMs, long requestTimeoutMs, LongSupplier clockMs) {
+    public BackendHealth(URI healthUri, long maxWaitMs, long firstRetryMs, long requestTimeoutMs, LongSupplier clockMs) {
         if (healthUri == null || !healthUri.isAbsolute()) {
             throw new IllegalArgumentException("Health URI must be absolute.");
         }
@@ -80,7 +81,7 @@ public final class BackendHealth implements AutoCloseable {
         }
         this.healthUri = healthUri;
         this.maxWaitMs = Math.max(1L, maxWaitMs);
-        this.retryIntervalMs = Math.max(1L, retryIntervalMs);
+        this.firstRetryMs = Math.max(1L, firstRetryMs);
         this.requestTimeoutMs = Math.max(1L, requestTimeoutMs);
         this.clockMs = clockMs;
         this.http = HttpClient.newBuilder()
@@ -130,6 +131,16 @@ public final class BackendHealth implements AutoCloseable {
         } catch (JsonParseException | IllegalStateException ex) {
             return ProbeResult.fail("The service is temporarily unavailable. Please try again.");
         }
+    }
+
+    /** Waits longer after every failed try, and never exactly as long as other computers do. */
+    static long retryDelay(long first, int attempt, double random) {
+        return (long) (Math.min(LONGEST_RETRY_MS, first * Math.pow(1.7, Math.max(0, attempt - 1))) * (.75 + random / 2));
+    }
+
+    private static boolean offline(Throwable problem) {
+        for (Throwable t = problem; t != null; t = t.getCause()) if (t instanceof java.nio.channels.UnresolvedAddressException || t instanceof java.net.UnknownHostException) return true;
+        return false;
     }
 
     public Snapshot snapshot() {
@@ -252,6 +263,13 @@ public final class BackendHealth implements AutoCloseable {
 
         future.whenComplete((response, throwable) -> {
             timeoutGuard.cancel(false);
+            if (offline(throwable)) {
+                // Without a network the server isn't starting; it just can't be reached.
+                synchronized (lock) {
+                    if (!closed && gen == generation) transitionUnavailableLocked("This computer is offline.", false);
+                }
+                return;
+            }
             if (throwable != null) {
                 handleFailure(gen, "The service is temporarily unavailable. Please try again.");
                 return;
@@ -300,7 +318,7 @@ public final class BackendHealth implements AutoCloseable {
                 state = State.WAKING;
                 lastError = (reason == null || reason.isBlank()) ? "Getting things ready. Please wait." : reason;
                 snap = new Snapshot(state, attempts, Math.max(0L, clockMs.getAsLong() - startedAtMs), lastError, false);
-                long delay = Math.min(retryIntervalMs, remaining);
+                long delay = Math.min(retryDelay(firstRetryMs, attempts, Math.random()), remaining);
                 retryTask = scheduler.schedule(() -> {
                     synchronized (lock) {
                         retryTask = null;

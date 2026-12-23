@@ -86,7 +86,9 @@ public final class OperationsEngine extends OperationsSupport {
         } catch (DataIntegrityViolationException e) {
             throw conflict("Duplicate or conflicting record. Refresh before retrying.");
         }
-        return Map.of("saved", true);
+        // Tells the screen when money counts towards the next day because today is already closed.
+        return Set.of("payment", "refund", "finalize").contains(action)
+                ? Map.of("saved", true, "businessDate", billingOperations.businessDay().toString()) : Map.of("saved", true);
     }
 
     public Map<String, Object> invoicePdf(String subject, long bookingId) {

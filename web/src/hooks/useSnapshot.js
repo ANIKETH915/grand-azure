@@ -27,7 +27,7 @@ function useSnapshot(path, enabled = true, auto = false) {
         const rows = [];
         let partial = false;
         for (let offset = 0; offset <= 2000; offset += 100) {
-          const batch = await call(path + '?limit=100&offset=' + offset, {
+          const batch = await call(path + (path.includes('?') ? '&' : '?') + 'limit=100&offset=' + offset, {
             signal: c.signal
           });
           if (!Array.isArray(batch)) throw new Error('Unexpected records response.');
@@ -82,6 +82,8 @@ export function useNames(enabled = true) {
   return {
     guest: id => gm.get(id) || 'Guest #' + id,
     room: id => rm.get(id) || 'Room #' + id,
-    rooms: rooms.rows
+    rooms: rooms.rows,
+    contact: id => (guests.rows || []).find(g => g.customerId === id),
+    loading: enabled && guests.rows === null && !guests.error
   };
 }

@@ -62,7 +62,7 @@ public class DatabaseConfiguration {
         config.setMaxLifetime(900000);
         config.setConnectionTimeout(10000);
         config.setValidationTimeout(3000);
-        config.setInitializationFailTimeout(10000);
+        config.setInitializationFailTimeout(30_000);
         config.addDataSourceProperty("connectTimeout", "5");
         config.addDataSourceProperty("socketTimeout", "30");
         if (isTlsUrl(url)) {

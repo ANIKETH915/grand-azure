@@ -60,6 +60,31 @@ public class DemoWorkspaceController {
         return ok(workspace.audit(jwt, limit, offset));
     }
 
+    @GetMapping("/staff")
+    public ResponseEntity<List<StaffService.Staff>> staff(@AuthenticationPrincipal Jwt jwt, @RequestParam(required = false) String q, @RequestParam(required = false) Boolean active, @RequestParam(defaultValue = "50") int limit, @RequestParam(defaultValue = "0") int offset) {
+        return ok(workspace.staff(jwt, q, active, limit, offset));
+    }
+
+    @PostMapping("/staff")
+    public ResponseEntity<StaffService.Staff> createStaff(@AuthenticationPrincipal Jwt jwt, @RequestBody StaffService.Create in) {
+        return created(workspace.createStaff(jwt, in));
+    }
+
+    @PutMapping("/staff/{id}")
+    public ResponseEntity<StaffService.Staff> editStaff(@AuthenticationPrincipal Jwt jwt, @PathVariable long id, @RequestBody StaffService.Edit in) {
+        return ok(workspace.editStaff(jwt, id, in));
+    }
+
+    @PutMapping("/staff/{id}/active")
+    public ResponseEntity<StaffService.Staff> staffActive(@AuthenticationPrincipal Jwt jwt, @PathVariable long id, @RequestBody StaffService.Active in) {
+        return ok(workspace.staffActive(jwt, id, in));
+    }
+
+    @PostMapping("/staff/{id}/reset-password")
+    public ResponseEntity<StaffService.Staff> resetStaff(@AuthenticationPrincipal Jwt jwt, @PathVariable long id, @RequestBody StaffService.Reset in) {
+        return ok(workspace.resetStaff(jwt, id, in));
+    }
+
     @GetMapping("/rooms")
     public ResponseEntity<List<Room>> rooms(@AuthenticationPrincipal Jwt jwt, @RequestParam(required = false) String q, @RequestParam(defaultValue = "50") int limit, @RequestParam(defaultValue = "0") int offset) {
         return ok(workspace.rooms(jwt, q, limit, offset));

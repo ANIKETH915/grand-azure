@@ -1,5 +1,6 @@
 package com.grandazure.backend.security;
 
+import com.grandazure.backend.service.HotelWorkspaces;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import java.util.Base64;
@@ -44,7 +45,7 @@ public class AuthConfiguration {
             boolean audience=jwt.getAudience()!=null && (demo
                     ? jwt.getAudience().equals(java.util.List.of(DEMO_AUDIENCE))
                     : jwt.getAudience().contains(AUDIENCE) && !jwt.getAudience().contains(DEMO_AUDIENCE));
-            boolean subject=demo || (jwt.getSubject()!=null && jwt.getSubject().matches("(staff|customer):[1-9][0-9]{0,18}"));
+            boolean subject=demo || (jwt.getSubject()!=null && (jwt.getSubject().matches("staff:[1-9][0-9]{0,18}") || HotelWorkspaces.isRegisteredSubject(jwt.getSubject())));
             if(audience && subject && jwt.getIssuedAt()!=null && jwt.getExpiresAt()!=null
                     && jwt.getExpiresAt().isAfter(jwt.getIssuedAt())
                     && Duration.between(jwt.getIssuedAt(),jwt.getExpiresAt()).compareTo(demo?Duration.ofHours(2):Duration.ofMinutes(15))<=0

@@ -34,13 +34,13 @@ public final class GuestOperations extends ReservationSupport {
         actor(subject, "ADMIN", "STAFF");
         if (in == null) throw bad();
         String email = text(in.email(), 254).toLowerCase(Locale.ROOT);
-        if (!email.matches("[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\\.[a-z0-9-]+)+")) throw bad();
+        if (!email.matches("[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\\.[a-z0-9-]+)+")) throw bad("Enter a valid email address.");
         String phone = in.phone() == null || in.phone().isBlank() ? null : text(in.phone(), 32);
         try {
             return one(jdbc.query("INSERT INTO customers(full_name,email,phone,address) VALUES (?,?,?,?) RETURNING customer_id,full_name,email,phone,address", GUEST, text(in.fullName(), 120), email, phone, optionalAddress(in.address())));
         }
         catch (DataIntegrityViolationException ex) {
-            mapConstraint(ex);
+            mapConstraint(ex, "A guest with this email already exists.");
             throw ex;
         }
     }
@@ -50,14 +50,14 @@ public final class GuestOperations extends ReservationSupport {
         if (in == null) throw bad();
         id(customerId);
         String email = text(in.email(), 254).toLowerCase(Locale.ROOT);
-        if (!email.matches("[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\\.[a-z0-9-]+)+")) throw bad();
+        if (!email.matches("[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\\.[a-z0-9-]+)+")) throw bad("Enter a valid email address.");
         String phone = in.phone() == null || in.phone().isBlank() ? null : text(in.phone(), 32);
         try {
             Guest result = one(jdbc.query("UPDATE customers SET full_name=?,email=?,phone=?,address=? WHERE customer_id=? RETURNING customer_id,full_name,email,phone,address", GUEST, text(in.fullName(), 120), email, phone, optionalAddress(in.address()), customerId));
             jdbc.update("INSERT INTO staff_audit(actor_id,action,target_kind,target_id) VALUES (?,'GUEST_UPDATED','GUEST',?)", Long.parseLong(who.subject().substring(6)), customerId);
             return result;
         } catch (DataIntegrityViolationException ex) {
-            mapConstraint(ex);
+            mapConstraint(ex, "A guest with this email already exists.");
             throw ex;
         }
     }

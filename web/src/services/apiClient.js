@@ -61,6 +61,17 @@ export function messageForHttpStatus(status, mode = 'private', resolvedPath = ''
   }[status] || 'Something went wrong. Please try again.';
 }
 
+// The API answers a rejected change with a short reason, such as "The room is already booked for these dates."
+async function serverReason(response) {
+  if (![400, 403, 404, 409, 429].includes(response.status) || !response.headers.get('content-type')?.includes('application/json')) return '';
+  try {
+    const text = (await response.json())?.error;
+    return typeof text === 'string' && text.trim().length <= 200 ? text.trim() : '';
+  } catch {
+    return '';
+  }
+}
+
 const DEMO_DIRECT_PATHS = new Set([
   '/demo/session',
   '/demo/me',
@@ -73,6 +84,7 @@ const DEMO_DIRECT_PATHS = new Set([
 function isSupportedHotelDemoPath(pathname) {
   if (pathname === '/auth/me' || pathname === '/audit' || pathname === '/dashboard') return true;
   if (['/access/admin', '/access/finance', '/access/reception', '/access/housekeeping'].includes(pathname)) return true;
+  if (pathname === '/staff' || /^\/staff\/[1-9]\d*(?:\/(?:active|reset-password))?$/.test(pathname)) return true;
   if (pathname === '/rooms' || pathname === '/rooms/available' || /^\/rooms\/[1-9]\d*(?:\/status)?$/.test(pathname)) return true;
   if (pathname === '/guests' || /^\/guests\/[1-9]\d*$/.test(pathname)) return true;
   if (pathname === '/bookings' || /^\/bookings\/[1-9]\d*(?:\/(?:cancel|check-in|check-out))?$/.test(pathname)) return true;
@@ -105,13 +117,14 @@ export async function request(path, {
   mode = 'private',
   method = 'GET',
   body,
-  signal
+  signal,
+  timeout = 15000
 } = {}) {
   const resolvedPath = resolveRequestPath(path, mode);
   const controller = new AbortController();
   const abort = () => controller.abort();
   if (signal?.aborted) abort(); else signal?.addEventListener('abort', abort, { once: true });
-  const timer = setTimeout(abort, 15000);
+  const timer = setTimeout(abort, timeout);
   try {
     const response = await fetch(API_BASE + resolvedPath, {
       method,
@@ -127,7 +140,8 @@ export async function request(path, {
       redirect: 'error'
     });
     if (!response.ok) {
-      throw new ApiError(response.status, messageForHttpStatus(response.status, mode, resolvedPath));
+      const reason = resolvedPath === '/demo/session' ? '' : await serverReason(response);
+      throw new ApiError(response.status, reason || messageForHttpStatus(response.status, mode, resolvedPath));
     }
     if (response.status === 204 || response.headers.get('content-length') === '0') {
       return null;
@@ -165,12 +179,14 @@ export function newUuid() {
 export const money = value => {
   if (value === null || value === undefined || value === '' || typeof value === 'boolean') return '—';
   const n = typeof value === 'string' ? Number(value.trim()) : value;
+  const whole = typeof n === 'number' && Math.abs(n - Math.round(n)) < 0.005;
   return typeof n === 'number' && Number.isFinite(n) ? new Intl.NumberFormat('en-IN', {
     style: 'currency',
-    currency: 'INR'
+    currency: 'INR',
+    // Whole rupees read faster; paise appear only when there are some.
+    minimumFractionDigits: whole ? 0 : 2,
+    maximumFractionDigits: whole ? 0 : 2
   }).format(n) : '—';
 };
 
 export const label = value => String(value ?? '').toLowerCase().replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
-export const safeId = value => /^[1-9]\d{0,15}$/.test(String(value)) && Number.isSafeInteger(Number(value));
-export const pageOffset = value => /^\d{1,7}$/.test(String(value)) && Number(value) <= 10000000 ? Number(value) : 0;

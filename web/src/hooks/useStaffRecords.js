@@ -17,7 +17,7 @@ export function useRecords(path) {
       rows: null,
       error: ''
     });
-    call(path + '?limit=50&offset=' + offset, {
+    call(path + (path.includes('?') ? '&' : '?') + 'limit=50&offset=' + offset, {
       signal: c.signal
     }).then(rows => {
       if (live) setData({

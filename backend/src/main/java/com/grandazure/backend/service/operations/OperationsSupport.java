@@ -175,14 +175,27 @@ abstract class OperationsSupport {
         return new BigDecimal(s);
     }
 
+    /**
+     * One money change at a time in a hotel, so a day cannot be closed while a payment is being written.
+     * Every hotel has its own closings table and so its own lock; "public" keeps the number it always had.
+     */
     void financialLock() {
-        db.query("SELECT pg_advisory_xact_lock(817203441)", r -> {});
-        if (exists("SELECT EXISTS(SELECT 1 FROM ga_closings WHERE business_date=?)", today())) throw conflict("Today's financial ledger is closed");
+        db.query("SELECT pg_advisory_xact_lock(CASE WHEN 'ga_closings'::regclass='public.ga_closings'::regclass THEN 817203441 ELSE 817203441::bigint*4294967296+'ga_closings'::regclass::oid::bigint END)", r -> {});
     }
 
-    static final String PAYMENT_DAY = "(payment_date AT TIME ZONE 'Asia/Kolkata')::date";
+    /**
+     * The hotel day that new payments, refunds and invoices count towards: today or, once today has
+     * been closed, the next day. A closed day therefore never changes. Take financialLock() first.
+     */
+    LocalDate businessDay() {
+        LocalDate closed = db.queryForObject("SELECT max(business_date) FROM ga_closings", LocalDate.class);
+        return closed == null || closed.isBefore(today()) ? today() : closed.plusDays(1);
+    }
 
-    static final String REFUND_DAY = "(created_at AT TIME ZONE 'Asia/Kolkata')::date";
+    // Records from before business days were stored count towards their calendar day in India.
+    static final String PAYMENT_DAY = "COALESCE(business_date,(payment_date AT TIME ZONE 'Asia/Kolkata')::date)";
 
-    static final String INVOICE_DAY = "(issued_at AT TIME ZONE 'Asia/Kolkata')::date";
+    static final String REFUND_DAY = "COALESCE(business_date,(created_at AT TIME ZONE 'Asia/Kolkata')::date)";
+
+    static final String INVOICE_DAY = "COALESCE(business_date,(issued_at AT TIME ZONE 'Asia/Kolkata')::date)";
 }

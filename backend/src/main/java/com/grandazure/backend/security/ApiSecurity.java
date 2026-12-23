@@ -3,12 +3,19 @@ package com.grandazure.backend.security;
 import com.grandazure.backend.service.AuthService;
 import com.grandazure.backend.service.DemoSessions;
 import jakarta.servlet.DispatcherType;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.*;
 import org.springframework.core.env.Environment;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.Customizer;
@@ -16,16 +23,22 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.transaction.TransactionException;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.servlet.HandlerExceptionResolver;
 
 @Configuration(proxyBeanMethods=false)
 @EnableWebSecurity
 @ConditionalOnWebApplication(type=ConditionalOnWebApplication.Type.SERVLET)
 public class ApiSecurity {
+    /** Whether the server runs and can work. None of these say more than "UP" or "DOWN". */
+    private static final String[] OPEN={"/api/v1/status","/actuator/health","/actuator/health/liveness","/actuator/health/readiness"};
     public static List<String> parseAllowedOrigins(String raw, boolean localDefault) {
         List<String> origins = new ArrayList<>();
         if (raw == null || raw.isBlank()) {
@@ -74,7 +87,7 @@ public class ApiSecurity {
         healthCfg.setAllowedHeaders(List.of("Accept"));
         healthCfg.setAllowCredentials(false);
         healthCfg.setMaxAge(3600L);
-        source.registerCorsConfiguration("/actuator/health", healthCfg);
+        source.registerCorsConfiguration("/actuator/health/**", healthCfg);
         return source;
     }
 
@@ -89,18 +102,35 @@ public class ApiSecurity {
     @Bean @Profile("!postgres") SecurityFilterChain foundation(HttpSecurity http) throws Exception {
         common(http);
         http.authorizeHttpRequests(a->a.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                .requestMatchers("/api/v1/status","/actuator/health").permitAll().anyRequest().denyAll());
+                .requestMatchers(OPEN).permitAll().anyRequest().denyAll());
         return http.build();
     }
-    @Bean @Profile("postgres") SecurityFilterChain postgres(HttpSecurity http, AuthService accounts, DemoSessions demos) throws Exception {
+    /**
+     * A signed-in request checks its account in the database before any controller runs. If the
+     * database fails there, answer through ApiExceptionHandler (503) rather than as a bare 500.
+     */
+    private static OncePerRequestFilter databaseFailures(HandlerExceptionResolver errors) {
+        return new OncePerRequestFilter() {
+            @Override protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+                    throws ServletException, IOException {
+                try { chain.doFilter(request, response); }
+                catch (DataAccessException | TransactionException ex) {
+                    if (response.isCommitted() || errors.resolveException(request, response, null, ex) == null) throw ex;
+                }
+            }
+        };
+    }
+    @Bean @Profile("postgres") SecurityFilterChain postgres(HttpSecurity http, AuthService accounts, DemoSessions demos,
+            @Qualifier("handlerExceptionResolver") HandlerExceptionResolver errors) throws Exception {
         common(http);
+        http.addFilterBefore(databaseFailures(errors), BearerTokenAuthenticationFilter.class);
         JwtAuthenticationConverter converter=new JwtAuthenticationConverter();
         converter.setJwtGrantedAuthoritiesConverter(jwt -> AuthConfiguration.isDemoSubject(jwt.getSubject())
                 ? demos.authorities(jwt) : accounts.authorities(jwt));
         http.oauth2ResourceServer(o->o.jwt(c->c.jwtAuthenticationConverter(converter)))
             .authorizeHttpRequests(a->a.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                .requestMatchers("/api/v1/status","/actuator/health").permitAll()
-                .requestMatchers(HttpMethod.POST,"/api/v1/auth/login","/api/v1/demo/session").permitAll()
+                .requestMatchers(OPEN).permitAll()
+                .requestMatchers(HttpMethod.POST,"/api/v1/auth/login","/api/v1/auth/register","/api/v1/demo/session").permitAll()
                 .requestMatchers(HttpMethod.GET,"/api/v1/demo/me","/api/v1/demo/auth/me","/api/v1/demo/dashboard","/api/v1/demo/samples").hasAnyRole("DEMO_ADMIN","DEMO_STAFF")
                 .requestMatchers(HttpMethod.DELETE,"/api/v1/demo/session").hasAnyRole("DEMO_ADMIN","DEMO_STAFF")
                 .requestMatchers(HttpMethod.GET,"/api/v1/demo/access/admin","/api/v1/demo/access/finance","/api/v1/demo/audit").hasRole("DEMO_ADMIN")
@@ -120,8 +150,10 @@ public class ApiSecurity {
                 .requestMatchers(HttpMethod.POST,"/api/v1/demo/operations/service-save","/api/v1/demo/operations/discount","/api/v1/demo/operations/refund","/api/v1/demo/operations/rule-save","/api/v1/demo/operations/price-apply","/api/v1/demo/operations/settings-save","/api/v1/demo/operations/close-day","/api/v1/demo/operations/inventory-save","/api/v1/demo/operations/room-hold","/api/v1/demo/operations/room-release").hasRole("DEMO_ADMIN")
                 .requestMatchers(HttpMethod.GET,"/api/v1/demo/operations/*").hasAnyRole("DEMO_ADMIN","DEMO_STAFF")
                 .requestMatchers(HttpMethod.POST,"/api/v1/demo/operations/*").hasAnyRole("DEMO_ADMIN","DEMO_STAFF")
+                .requestMatchers(HttpMethod.GET,"/api/v1/demo/staff").hasRole("DEMO_ADMIN")
+                .requestMatchers(HttpMethod.POST,"/api/v1/demo/staff","/api/v1/demo/staff/*/reset-password").hasRole("DEMO_ADMIN")
+                .requestMatchers(HttpMethod.PUT,"/api/v1/demo/staff/*","/api/v1/demo/staff/*/active").hasRole("DEMO_ADMIN")
                 .requestMatchers("/api/v1/demo/**").denyAll()
-                .requestMatchers("/api/v1/auth/register","/api/v1/access/customer").denyAll()
                 .requestMatchers(HttpMethod.GET,"/api/v1/auth/me").hasAnyRole("ADMIN","STAFF","PASSWORD_CHANGE")
                 .requestMatchers(HttpMethod.POST,"/api/v1/auth/password").hasAnyRole("ADMIN","STAFF","PASSWORD_CHANGE")
                 .requestMatchers("/api/v1/staff","/api/v1/staff/**","/api/v1/audit").hasRole("ADMIN")

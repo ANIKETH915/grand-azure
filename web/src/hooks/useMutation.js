@@ -17,7 +17,7 @@ export function useMutation() {
     try {
       const data = await call(path, options);
       success?.(data);
-      setMessage('Changes saved successfully.');
+      setMessage('Saved.');
       return data;
     } catch (e) {
       setError(e.message || 'Could not save this change. Please check the details and try again.');
@@ -28,6 +28,7 @@ export function useMutation() {
   }
   return {
     run,
+    clear: () => { setError(''); setMessage(''); },
     busy,
     error,
     message

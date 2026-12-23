@@ -290,16 +290,13 @@ export function SessionProvider({ children }) {
     };
   }, [session, endDemo, commitSession]);
 
-  const login = useCallback(
-    async (input) => {
-      const { expectedRole, ...credentials } = input || {};
+  /** Signs in, or opens a new hotel, and starts the session the server answers with. */
+  const enter = useCallback(
+    async (path, body, expectedRole) => {
       let data;
       try {
-        data = await request("/auth/login", {
-          method: "POST",
-          mode: "private",
-          body: { ...credentials, accountType: "STAFF" },
-        });
+        // Longer than other calls: a server that has just woken up is slow to check a password.
+        data = await request(path, { method: "POST", mode: "private", body, timeout: 45000 });
       } catch (err) {
         if (isBackendUnavailableError(err)) {
           reportUnavailable(err.message);
@@ -319,8 +316,8 @@ export function SessionProvider({ children }) {
         throw new ApiError(
           403,
           expectedRole === "ADMIN"
-            ? "This sign-in page is for hotel administrators only. Use Staff Sign In for staff accounts."
-            : "This sign-in page is for hotel staff accounts only. Use Admin Sign In for administrator accounts."
+            ? "This sign-in page is for hotel administrators only. Use Staff sign in for staff accounts."
+            : "This sign-in page is for hotel staff only. Use Administrator sign in instead."
         );
       }
       const epoch = ++epochRef.current;
@@ -343,6 +340,12 @@ export function SessionProvider({ children }) {
     [commitSession, reportUnavailable]
   );
 
+  const login = useCallback(
+    ({ expectedRole, ...credentials }) => enter("/auth/login", { ...credentials, accountType: "STAFF" }, expectedRole),
+    [enter]
+  );
+  const register = useCallback((form) => enter("/auth/register", form, "ADMIN"), [enter]);
+
   const startDemo = useCallback(
     async (role) => {
       if (role !== "ADMIN" && role !== "STAFF") {
@@ -359,6 +362,7 @@ export function SessionProvider({ children }) {
           method: "POST",
           mode: "demo",
           body: { role },
+          timeout: 45000,
         });
         if (epoch !== epochRef.current) return null;
         const ws = result?.workspace;
@@ -493,12 +497,13 @@ export function SessionProvider({ children }) {
       sampleLabel: samples?.label || SAMPLE_RECORD_DEFAULT_LABEL,
       isSample,
       login,
+      register,
       startDemo,
       endDemo,
       logout,
       call,
     }),
-    [session, sessionKey, restoring, demoNotice, samples, isSample, login, startDemo, endDemo, logout, call]
+    [session, sessionKey, restoring, demoNotice, samples, isSample, login, register, startDemo, endDemo, logout, call]
   );
 
   return <Session.Provider value={value}>{children}</Session.Provider>;

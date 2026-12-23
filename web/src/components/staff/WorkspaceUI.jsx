@@ -1,14 +1,16 @@
-import { RefreshCw, ChevronLeft, ChevronRight, AlertCircle, CheckCircle2, Inbox, X } from "lucide-react";
+import { Children, cloneElement, isValidElement } from "react";
+import { RefreshCw, ChevronLeft, ChevronRight, AlertCircle, CheckCircle2 } from "lucide-react";
 import { label } from "../../services/apiClient.js";
 import { useSession } from "../../context/SessionContext.jsx";
-import { roomStates } from "./workspaceConstants.js";
+import { ROOM_STATE_NAMES } from "./workspaceConstants.js";
+import { Dialog } from "../ui/Dialog.jsx";
 
 export function SampleBadge({ kind, id }) {
   const { isSample, sampleLabel } = useSession();
   if (!isSample(kind, id)) return null;
   return (
-    <span className="pms-sample-tag" data-sample-record={kind}>
-      {sampleLabel}
+    <span className="pms-sample-tag" data-sample-record={kind} title={sampleLabel}>
+      Sample
     </span>
   );
 }
@@ -38,88 +40,26 @@ export function Status({ value }) {
   const key = String(value || "").toUpperCase();
   const tone = [
     "AVAILABLE",
-    "CONFIRMED",
     "CHECKED_OUT",
     "PAID",
     "COMPLETED",
     "ACTIVE",
     "FINALIZED",
     "CLOSED",
+    "IN_STOCK",
   ].includes(key)
     ? "good"
-    : ["CANCELLED", "MAINTENANCE", "URGENT", "INACTIVE", "VOID"].includes(key)
+    : ["CANCELLED", "MAINTENANCE", "URGENT", "INACTIVE", "VOID", "OUT_OF_STOCK"].includes(key)
       ? "bad"
-      : "pending";
+      : ["CHECKED_IN", "OCCUPIED", "CONFIRMED", "ISSUED"].includes(key)
+        ? "info"
+        : key === "NORMAL"
+          ? "plain"
+          : "pending";
   return (
     <span className={"pms-pill " + tone}>
-      <i className="pms-pill-dot" aria-hidden="true" />
-      {label(value)}
+      {ROOM_STATE_NAMES[key] || label(value)}
     </span>
-  );
-}
-
-export function PageState({ page }) {
-  if (page.error) {
-    return (
-      <div className="pms-banner error" role="alert">
-        <AlertCircle size={16} aria-hidden="true" />
-        <span>{page.error}</span>
-        <button type="button" className="gx-link" onClick={page.reload}>
-          Retry
-        </button>
-      </div>
-    );
-  }
-  if (page.rows === null) {
-    return (
-      <p className="pms-loading" role="status">
-        Loading hotel records…
-      </p>
-    );
-  }
-  if (page.rows.length === 0) {
-    return (
-      <div className="pms-empty">
-        <Inbox size={20} aria-hidden="true" />
-        <span>No records found on this page.</span>
-      </div>
-    );
-  }
-  return null;
-}
-
-export function Pager({ page }) {
-  return (
-    <div className="gx-pagination pms-pager">
-      <div className="pms-pager-info">
-        {page.rows?.length
-          ? `Showing ${page.offset + 1}–${page.offset + page.rows.length}`
-          : page.rows
-            ? "No records on this page"
-            : "Loading records…"}
-      </div>
-      <div className="pms-pager-controls">
-        <button
-          type="button"
-          className="gx-btn gx-outline"
-          disabled={!page.offset}
-          onClick={() => page.setOffset((v) => Math.max(0, v - 50))}
-        >
-          <ChevronLeft size={14} aria-hidden="true" /> Previous
-        </button>
-        <button
-          type="button"
-          className="gx-btn gx-outline"
-          disabled={!page.rows || page.rows.length < 50 || page.offset >= 10000000}
-          onClick={() => page.setOffset((v) => v + 50)}
-        >
-          Next <ChevronRight size={14} aria-hidden="true" />
-        </button>
-        <button type="button" className="gx-btn gx-outline" onClick={page.reload}>
-          <RefreshCw size={14} aria-hidden="true" /> Refresh
-        </button>
-      </div>
-    </div>
   );
 }
 
@@ -135,7 +75,7 @@ export function HistoryPager({ history, noun = "records" }) {
     <div className="gx-pagination pms-pager">
       <div className="pms-pager-info">
         {rows.length
-          ? `Showing ${history.offset + 1}–${history.offset + rows.length}${total != null ? ` of ${total} ${noun}` : ""}${totalPages ? ` · Page ${currentPage} of ${totalPages}` : ""}`
+          ? `${history.offset + 1}–${history.offset + rows.length}${total != null ? ` of ${total} ${noun}` : ""}${totalPages ? ` · Page ${currentPage} of ${totalPages}` : ""}`
           : history.loading
             ? `Loading ${noun}…`
             : `No matching ${noun}`}
@@ -168,55 +108,48 @@ export function HistoryPager({ history, noun = "records" }) {
 export function ConfirmDialog({ dialog, busy = false, onConfirm, onCancel }) {
   if (!dialog) return null;
   return (
-    <div
-      className="pms-modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label={dialog.title}
-      onClick={(e) => {
-        if (!busy && e.target === e.currentTarget) onCancel();
-      }}
-    >
-      <div className="pms-modal">
-        <div className="pms-section-head" style={{ marginBottom: 0 }}>
-          <h2>{dialog.title}</h2>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label="Close confirmation"
-            disabled={busy}
-            onClick={onCancel}
-          >
-            <X size={16} />
-          </button>
-        </div>
-        <p className="pms-note" style={{ margin: 0 }}>
-          {dialog.message}
-        </p>
-        <div className="ga-actions">
-          <button type="button" className="gx-btn gx-gold" disabled={busy} onClick={onConfirm}>
-            {busy ? "Processing…" : dialog.confirmLabel || "Confirm"}
-          </button>
-          <button type="button" className="gx-btn gx-outline" disabled={busy} onClick={onCancel}>
-            Keep / Go back
-          </button>
-        </div>
+    <Dialog title={dialog.title} busy={busy} onClose={onCancel}>
+      <p>{dialog.message}</p>
+      <div className="ga-actions">
+        <button
+          type="button"
+          data-autofocus
+          className={"gx-btn " + (dialog.danger ? "gx-danger" : "gx-gold")}
+          disabled={busy}
+          onClick={onConfirm}
+        >
+          {busy ? "Working…" : dialog.confirmLabel || "Confirm"}
+        </button>
+        <button type="button" className="gx-btn gx-outline" disabled={busy} onClick={onCancel}>
+          Go back
+        </button>
       </div>
-    </div>
+    </Dialog>
   );
 }
 
-export function Table({ headers, rows, render, emptyText = "No matching records." }) {
+// Gives each cell its column name, so rows can become readable cards on a phone.
+function withLabels(row, headers) {
+  if (!isValidElement(row)) return row;
+  return cloneElement(
+    row,
+    undefined,
+    Children.toArray(row.props.children).map((cell, i) =>
+      isValidElement(cell) ? cloneElement(cell, { "data-label": headers[i] }) : cell
+    )
+  );
+}
+
+export function Table({ headers, rows, render, emptyText = "Nothing matches." }) {
   if (!rows.length) {
     return (
       <div className="pms-empty">
-        <Inbox size={20} aria-hidden="true" />
         <span>{emptyText}</span>
       </div>
     );
   }
   return (
-    <div className="gx-table-scroll" tabIndex={0} aria-label="Scrollable records">
+    <div className="gx-table-scroll" tabIndex={0} role="region" aria-label="Records">
       <table className="gx-table">
         <thead>
           <tr>
@@ -227,7 +160,7 @@ export function Table({ headers, rows, render, emptyText = "No matching records.
             ))}
           </tr>
         </thead>
-        <tbody>{rows.map(render)}</tbody>
+        <tbody>{rows.map((row, i) => withLabels(render(row, i), headers))}</tbody>
       </table>
     </div>
   );
@@ -267,52 +200,16 @@ export function SnapshotNote({ data }) {
   if (data.rows === null) {
     return (
       <p className="pms-loading" role="status">
-        Loading hotel records…
+        Loading…
       </p>
     );
   }
   if (data.partial) {
     return (
       <p className="pms-note" role="status">
-        Showing the first 2,000 records only. Use paginated management screens for older records.
+        Only the first 2,000 records are shown here.
       </p>
     );
   }
   return null;
-}
-
-export function Metric({ name, value, detail, tone = "", icon: Icon }) {
-  return (
-    <div className={"pms-metric " + tone}>
-      <div className="pms-metric-top">
-        <span>{name}</span>
-        {Icon && <Icon size={15} className="pms-metric-icon" aria-hidden="true" />}
-      </div>
-      <strong>{value ?? "—"}</strong>
-      {detail && <small>{detail}</small>}
-    </div>
-  );
-}
-
-export function RoomMetrics({ rows, partial = false }) {
-  const count = (state) => (rows ? rows.filter((r) => r.status === state).length : null);
-  const prefix = partial ? "≥" : "";
-  const show = (n) => (n === null ? "—" : prefix + n);
-  return (
-    <div className="pms-metrics">
-      <Metric name="Total rooms" value={show(rows?.length ?? null)} />
-      {roomStates.map((t) => (
-        <Metric key={t} name={label(t)} value={show(count(t))} tone={t.toLowerCase()} />
-      ))}
-      <Metric
-        name="Occupancy"
-        value={
-          rows && !partial && rows.length
-            ? Math.round((count("OCCUPIED") / rows.length) * 100) + "%"
-            : "—"
-        }
-        detail="Occupied / total"
-      />
-    </div>
-  );
 }

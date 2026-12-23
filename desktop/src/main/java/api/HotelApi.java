@@ -7,7 +7,6 @@ import java.net.http.*;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -85,7 +84,10 @@ public final class HotelApi {
     private DemoSession demoSession;
     private long sessionEpoch;
 
-    public record Identity(String subject, String role, String fullName, boolean mustChangePassword) {}
+    /** hotelId is what the hotel's staff type to sign in; a demo has none. */
+    public record Identity(String subject, String role, String fullName, boolean mustChangePassword, String hotelId, String hotelName) {}
+    /** Opens a new hotel. The password goes separately so it can be wiped. */
+    public record Registration(String fullName, String hotelName, String email, String phone, String location) {}
     public record RoomInput(String roomNumber, String roomType, int floor, java.math.BigDecimal price, int capacity) {}
     public record GuestInput(String fullName, String email, String phone, String address) {
         public GuestInput(String fullName, String email, String phone) { this(fullName,email,phone,null); }
@@ -120,7 +122,7 @@ public final class HotelApi {
     public URI baseUri() { return base; }
     public URI healthUri() {
         try {
-            return new URI(base.getScheme(), null, base.getHost(), base.getPort(), "/actuator/health", null, null);
+            return new URI(base.getScheme(), null, base.getHost(), base.getPort(), "/actuator/health/readiness", null, null);
         } catch (java.net.URISyntaxException ex) {
             throw new IllegalArgumentException("Cannot derive health URI from backend URI.", ex);
         }
@@ -181,6 +183,7 @@ public final class HotelApi {
     private static boolean isSupportedHotelDemoPath(String path) {
         if (DEMO_EXACT_HOTEL_PATHS.contains(path)) return true;
         if (path.matches("^rooms/[1-9]\\d*(?:/status)?$")) return true;
+        if (path.matches("^staff(?:/[1-9]\\d*(?:/(?:active|reset-password))?)?$")) return true;
         if (path.matches("^guests/[1-9]\\d*$")) return true;
         if (path.matches("^bookings/[1-9]\\d*(?:/(?:cancel|check-in|check-out))?$")) return true;
         return DEMO_OPERATION_PATH.matcher(path).matches();
@@ -206,12 +209,26 @@ public final class HotelApi {
         cancelPendingRequests();
     }
 
-    public Identity login(String username, char[] password) throws IOException, InterruptedException {
+    /** Staff give their hotel's ID. Registered administrators leave it empty and use their email address. */
+    public Identity login(String hotelId, String username, char[] password) throws IOException, InterruptedException {
+        return enter("auth/login", password, secret -> Map.of("accountType", "STAFF", "hotelId", hotelId, "identifier", username, "password", secret));
+    }
+
+    /** Opens a new hotel and signs its administrator in. */
+    public Identity register(Registration r, char[] password) throws IOException, InterruptedException {
+        return enter("auth/register", password, secret -> {
+            Map<String, String> form = new java.util.HashMap<>(Map.of("fullName", r.fullName(), "hotelName", r.hotelName(), "email", r.email(), "location", r.location(), "password", secret, "confirmPassword", secret));
+            if (r.phone() != null) form.put("phone", r.phone());
+            return form;
+        });
+    }
+
+    private Identity enter(String path, char[] password, java.util.function.Function<String, Map<String, String>> form) throws IOException, InterruptedException {
         synchronized (this) {
             logout();
         }
         try {
-            JsonObject data = request("POST", "auth/login", Map.of("accountType", "STAFF", "identifier", username, "password", new String(password)), false).getAsJsonObject();
+            JsonObject data = request("POST", path, form.apply(new String(password)), false).getAsJsonObject();
             String received = data.get("accessToken").getAsString();
             long seconds = data.get("expiresIn").getAsLong();
             if (!"Bearer".equalsIgnoreCase(data.get("tokenType").getAsString()) || !JWT_PATTERN.matcher(received).matches() || seconds < 1 || seconds > 900)
@@ -224,7 +241,7 @@ public final class HotelApi {
                 sessionEpoch++;
             }
             Identity identity = me();
-            if (!ROLES.contains(identity.role()) || !identity.subject().matches("staff:[1-9][0-9]*")) throw new ApiFailure(403, "Staff account required.");
+            if (!ROLES.contains(identity.role()) || !identity.subject().matches("(hotel:[0-9a-f-]{36}:)?staff:[1-9][0-9]*")) throw new ApiFailure(403, "Staff account required.");
             synchronized (this) {
                 passwordChangeRequired = identity.mustChangePassword();
             }
@@ -418,16 +435,15 @@ public final class HotelApi {
     }
     private static long id(long value) { if (value <= 0) throw new IllegalArgumentException("Select a record first."); return value; }
     public JsonArray rooms(int offset) throws IOException, InterruptedException { return request("GET",page("rooms",offset),null,true).getAsJsonArray(); }
-    public JsonArray guests(int offset) throws IOException, InterruptedException { return request("GET",page("guests",offset),null,true).getAsJsonArray(); }
-    public JsonArray bookings(int offset) throws IOException, InterruptedException { return request("GET",page("bookings",offset),null,true).getAsJsonArray(); }
-    public JsonArray available(LocalDate in, LocalDate out, int guests, int offset) throws IOException, InterruptedException {
-        if (!out.isAfter(in) || guests < 1 || guests > 20 || offset < 0 || offset > 100000) throw new IllegalArgumentException("Invalid dates, guest count or page.");
-        return request("GET","rooms/available?checkIn="+in+"&checkOut="+out+"&guests="+guests+"&limit=50&offset="+offset,null,true).getAsJsonArray();
+    /** Guests whose name, email or phone holds these words; everyone when there are none. */
+    public JsonArray guests(String words, int offset) throws IOException, InterruptedException {
+        String query = words.isBlank() ? "" : "&q=" + java.net.URLEncoder.encode(words.strip(), StandardCharsets.UTF_8);
+        return request("GET",page("guests",offset)+query,null,true).getAsJsonArray();
     }
     public void createRoom(RoomInput input) throws IOException, InterruptedException { request("POST","rooms",input,true); }
     public void updateRoom(long id, RoomInput input) throws IOException, InterruptedException { request("PUT","rooms/"+id(id),input,true); }
     public void roomStatus(long id,String status) throws IOException, InterruptedException { request("PUT","rooms/"+id(id)+"/status",Map.of("status",status),true); }
-    public void createGuest(GuestInput input) throws IOException, InterruptedException { request("POST","guests",input,true); }
+    public JsonObject createGuest(GuestInput input) throws IOException, InterruptedException { return request("POST","guests",input,true).getAsJsonObject(); }
     public void updateGuest(long guestId, GuestInput input) throws IOException, InterruptedException { request("PUT","guests/"+id(guestId),input,true); }
     public JsonObject booking(long bookingId) throws IOException, InterruptedException { return request("GET","bookings/"+id(bookingId),null,true).getAsJsonObject(); }
     public JsonObject createBooking(BookingInput input) throws IOException, InterruptedException { return request("POST","bookings",input,true).getAsJsonObject(); }
@@ -438,14 +454,14 @@ public final class HotelApi {
     }
     public JsonArray staff(int offset) throws IOException, InterruptedException { return request("GET",page("staff",offset),null,true).getAsJsonArray(); }
     public JsonArray audit(int offset) throws IOException, InterruptedException { return request("GET",page("audit",offset),null,true).getAsJsonArray(); }
-    public void createStaff(String username,String fullName,String email,String phone,char[] temporary) throws IOException, InterruptedException {
-        try { request("POST","staff",new StaffCreate(username,fullName,email,phone,new String(temporary)),true); }
+    public void createStaff(String username,String fullName,String email,String phone,String department,boolean active,char[] temporary) throws IOException, InterruptedException {
+        try { request("POST","staff",new StaffCreate(username,fullName,email,phone,department,active,new String(temporary)),true); }
         finally { java.util.Arrays.fill(temporary,'\0'); }
     }
-    private record StaffCreate(String username,String fullName,String email,String phone,String temporaryPassword) {}
-    private record StaffEdit(String fullName,String email,String phone) {}
-    public void editStaff(long staffId,String fullName,String email,String phone) throws IOException, InterruptedException {
-        request("PUT","staff/"+id(staffId),new StaffEdit(fullName,email,phone),true);
+    private record StaffCreate(String username,String fullName,String email,String phone,String department,boolean active,String temporaryPassword) {}
+    private record StaffEdit(String fullName,String email,String phone,String department) {}
+    public void editStaff(long staffId,String fullName,String email,String phone,String department) throws IOException, InterruptedException {
+        request("PUT","staff/"+id(staffId),new StaffEdit(fullName,email,phone,department),true);
     }
     public void setStaffActive(long staffId,boolean active) throws IOException, InterruptedException {
         request("PUT","staff/"+id(staffId)+"/active",Map.of("active",active),true);
@@ -454,7 +470,7 @@ public final class HotelApi {
         try { request("POST","staff/"+id(staffId)+"/reset-password",Map.of("temporaryPassword",new String(temporary)),true); }
         finally { java.util.Arrays.fill(temporary,'\0'); }
     }
-    public synchronized void changePassword(char[] current,char[] next) throws IOException, InterruptedException {
+    public void changePassword(char[] current,char[] next) throws IOException, InterruptedException {
         try { request("POST","auth/password",Map.of("currentPassword",new String(current),"newPassword",new String(next)),true); logout(); }
         finally { java.util.Arrays.fill(current,'\0'); java.util.Arrays.fill(next,'\0'); }
     }
@@ -463,13 +479,26 @@ public final class HotelApi {
         String query=params.entrySet().stream().map(e->java.net.URLEncoder.encode(e.getKey(),java.nio.charset.StandardCharsets.UTF_8)+"="+java.net.URLEncoder.encode(e.getValue(),java.nio.charset.StandardCharsets.UTF_8)).collect(java.util.stream.Collectors.joining("&"));
         return request("GET","operations/"+view+(query.isEmpty()?"":"?"+query),null,true).getAsJsonArray();
     }
-    public void operationsWrite(String action,Map<String,String> params) throws IOException, InterruptedException {
+    /** Returns the hotel day a payment, refund or invoice counts towards; empty for other changes. */
+    public String operationsWrite(String action,Map<String,String> params) throws IOException, InterruptedException {
         if(!action.matches("[a-z-]{1,40}"))throw new IllegalArgumentException("Invalid operation");
-        request("POST","operations/"+action,params,true);
+        JsonElement saved=request("POST","operations/"+action,params,true);
+        JsonElement day=saved!=null && saved.isJsonObject()?saved.getAsJsonObject().get("businessDate"):null;
+        return day==null || day.isJsonNull()?"":day.getAsString();
     }
     public byte[] invoicePdf(long bookingId) throws IOException, InterruptedException {
         JsonObject data=request("GET","operations/invoice/"+id(bookingId),null,true).getAsJsonObject();
         try{return java.util.Base64.getDecoder().decode(data.get("pdf").getAsString());}catch(RuntimeException e){throw new ApiFailure(0,"Invalid invoice response");}
+    }
+    /** The short reason our own API gives for a rejected change; anything unexpected falls back to generic text. */
+    private static String serverReason(byte[] body) {
+        if (body == null || body.length == 0 || body.length > 4096) return null;
+        try {
+            String text = JsonParser.parseString(new String(body, StandardCharsets.UTF_8)).getAsJsonObject().get("error").getAsString().strip();
+            return text.isEmpty() || text.length() > 200 || text.codePoints().anyMatch(Character::isISOControl) ? null : text;
+        } catch (RuntimeException ex) {
+            return null;
+        }
     }
     private JsonElement request(String method, String path, Object body, boolean auth) throws IOException, InterruptedException {
         String activeToken;
@@ -494,7 +523,9 @@ public final class HotelApi {
         if (auth && reqChangePw && !(resolvedPath.equals("auth/me") || resolvedPath.equals("auth/password"))) {
             throw new ApiFailure(403, "Replace your temporary password before using hotel operations.");
         }
-        HttpRequest.Builder b = HttpRequest.newBuilder(base.resolve(resolvedPath)).timeout(Duration.ofSeconds(20)).header("Accept", "application/json");
+        // Checking a password or making a hotel takes a server that has just woken up much longer.
+        int seconds = Set.of("auth/login", "auth/register", "demo/session").contains(resolvedPath) ? 45 : 20;
+        HttpRequest.Builder b = HttpRequest.newBuilder(base.resolve(resolvedPath)).timeout(Duration.ofSeconds(seconds)).header("Accept", "application/json");
         if (auth) b.header("Authorization", "Bearer " + activeToken);
         b.method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(JSON.toJson(body)));
         if (body != null) b.header("Content-Type", "application/json");
@@ -502,7 +533,7 @@ public final class HotelApi {
         pendingRequests.add(pending);
         HttpResponse<byte[]> response;
         try {
-            response = pending.get(20, TimeUnit.SECONDS);
+            response = pending.get(seconds, TimeUnit.SECONDS);
         } catch (java.util.concurrent.CancellationException ex) {
             throw new ApiFailure(0, "Request cancelled because session changed.");
         } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException ex) {
@@ -530,7 +561,8 @@ public final class HotelApi {
                 if (status == 429) throw new ApiFailure(429, "Demo workspace limit or creation rate limit reached (up to 2 active workspaces per visitor, 3 starts per minute). Please wait a moment and try again.");
                 if (status == 409) throw new ApiFailure(409, "Could not start a demo workspace right now. Please try again.");
             }
-            throw new ApiFailure(status, switch (status) {
+            String reason = status == 400 || status == 404 || status == 409 || "auth/register".equals(resolvedPath) && (status == 403 || status == 429) ? serverReason(response.body()) : null;
+            throw new ApiFailure(status, reason != null ? reason : switch (status) {
                 case 400 -> "Invalid input. Check the entered values.";
                 case 403 -> "Access denied for this account.";
                 case 404 -> "The requested record could not be found.";
